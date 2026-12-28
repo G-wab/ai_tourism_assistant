@@ -1,0 +1,36 @@
+# ---- OS / IDE / local tooling ----
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ---- runtime / build outputs ----
+target/
+**/target/
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# ---- local scratch / runtime verification ----
+.edge-profile/
+.edge-profile2/
+test-out/
+*.log
+*.dumpstream
+
+# ---- root-level scratch probes ----
+/H2Probe.java
+/*.ps1
+/chat-body.json
+/ollama-body.json
+/rec-body.json
+/recommend.json
+
+# ---- WorkBuddy workspace data ----
+.workbuddy/
+
+# ---- secrets ----
+.env
+.env.*
