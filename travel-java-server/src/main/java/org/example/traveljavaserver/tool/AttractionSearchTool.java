@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.traveljavaserver.entity.AttractionKb;
 import org.example.traveljavaserver.mapper.AttractionKbMapper;
+import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -57,20 +58,32 @@ public class AttractionSearchTool implements Tool {
         return def;
     }
 
-    @Override
-    public String execute(String arguments) throws Exception {
-        JsonNode args = objectMapper.readTree(arguments);
-        String city = args.path("city").asText("");
-        String keyword = args.path("keyword").asText("");
-
+    /** v3：Spring AI 工具入口（ToolRegistry/execute 退役前，旧链路仍委托到本方法）。 */
+    @org.springframework.ai.tool.annotation.Tool(name = "search_attractions",
+            description = "根据城市名与关键词（如'美食'、'历史'、'夜景'等）在景点知识库中检索匹配的景点、餐厅或活动，返回 top-k 条结果。")
+    public String searchAttractions(
+            @ToolParam(description = "目标城市，例如：北京、上海、成都") String city,
+            @ToolParam(description = "搜索关键词，可为空表示返回该城市所有热门条目", required = false) String keyword) {
         List<AttractionKb> results;
-        if (keyword.isEmpty()) {
+        if (keyword == null || keyword.isEmpty()) {
             results = attractionKbMapper.listByCity(city, 5);
         } else {
             results = attractionKbMapper.searchByCityAndKeyword(city, keyword, 5);
         }
         log.info("[Tool:search_attractions] city={}, keyword={}, hits={}", city, keyword, results.size());
 
-        return objectMapper.writeValueAsString(results);
+        try {
+            return objectMapper.writeValueAsString(results);
+        } catch (Exception e) {
+            return "{\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    @Override
+    public String execute(String arguments) throws Exception {
+        JsonNode args = objectMapper.readTree(arguments);
+        String city = args.path("city").asText("");
+        String keyword = args.path("keyword").asText("");
+        return searchAttractions(city, keyword);
     }
 }

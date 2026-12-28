@@ -20,7 +20,11 @@ import java.util.function.Consumer;
  * 1. 同步对话（非流式）
  * 2. 流式对话（SSE）
  * 3. Function Calling（工具调用循环由上层 TravelService 控制）
+ *
+ * @deprecated v3 起同步行程生成改用 Spring AI ChatClient（{@code TravelPlanner}）；
+ *             本类仅保留给 T3 尚未迁移的 legacy /chat 流式链路，同时保作用于协议层对比。
  */
+@Deprecated
 @Getter
 public class LLMutils {
     private final String apiKey;

@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.traveljavaserver.entity.TripPlan;
 import org.example.traveljavaserver.mapper.TripPlanMapper;
+import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -64,33 +65,47 @@ public class SaveTripPlanTool implements Tool {
         return def;
     }
 
-    @Override
-    public String execute(String arguments) throws Exception {
-        JsonNode args = objectMapper.readTree(arguments);
-        String city = args.path("city").asText("");
-        int days = args.path("days").asInt(0);
-        double budget = args.path("budget").asDouble(0);
-        String plan = args.path("plan").asText("");
-
-        // 若没有重复 planId 则插入（这里用 UUID）
+    /** v3：Spring AI 工具入口（旧链路 execute 委托到本方法）。 */
+    @org.springframework.ai.tool.annotation.Tool(name = "save_trip_plan", description = "当用户明确表示要将行程保存下来时调用，将旅游行程写入数据库。")
+    public String saveTripPlan(
+            @ToolParam(description = "目的地城市") String city,
+            @ToolParam(description = "天数") Integer days,
+            @ToolParam(description = "预算（人民币元）") Double budget,
+            @ToolParam(description = "完整行程内容（任意描述）") String plan) {
+        int safeDays = days == null ? 0 : days;
+        double safeBudget = budget == null ? 0 : budget;
         String planId = "tp-" + UUID.randomUUID().toString().substring(0, 8);
         TripPlan entity = new TripPlan();
         entity.setPlanId(planId);
         entity.setCity(city);
-        entity.setDays(days);
-        entity.setBudget(budget);
-        entity.setTotalBudget(budget);
-        entity.setPlanJson(plan);
+        entity.setDays(safeDays);
+        entity.setBudget(safeBudget);
+        entity.setTotalBudget(safeBudget);
+        entity.setPlanJson(plan == null ? "" : plan);
         entity.setUserId("guest");
         tripPlanMapper.insert(entity);
-        log.info("[Tool:save_trip_plan] saved planId={}, city={}, days={}", planId, city, days);
+        log.info("[Tool:save_trip_plan] saved planId={}, city={}, days={}", planId, city, safeDays);
 
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("planId", planId);
         resp.put("city", city);
-        resp.put("days", days);
+        resp.put("days", safeDays);
         resp.put("message", "行程已保存，可在「我的」-「历史记录」中查看");
-        return objectMapper.writeValueAsString(resp);
+        try {
+            return objectMapper.writeValueAsString(resp);
+        } catch (Exception e) {
+            return "{\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    @Override
+    public String execute(String arguments) throws Exception {
+        JsonNode args = objectMapper.readTree(arguments);
+        String city = args.path("city").asText("");
+        Integer days = args.path("days").asInt(0);
+        Double budget = args.path("budget").asDouble(0);
+        String plan = args.path("plan").asText("");
+        return saveTripPlan(city, days, budget, plan);
     }
 
     public List<TripPlan> listRecent(int limit) {

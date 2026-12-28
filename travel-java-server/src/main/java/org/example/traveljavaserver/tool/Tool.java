@@ -7,7 +7,11 @@ import java.util.Map;
  * 每个工具需要：
  *   1. 提供 OpenAI 协议的工具定义（name/description/parameters）
  *   2. 执行调用并返回 JSON 字符串作为 tool result
+ *
+ * @deprecated v3 起工具改用 Spring AI {@code @Tool}/{@code @ToolParam} 注解；
+ *             本接口仅供 Day 1 尚未迁移的 legacy /chat 链路使用，T3 完成后移除主链路引用。
  */
+@Deprecated
 public interface Tool {
 
     /** 工具名（英文，与工具定义中保持一致） */

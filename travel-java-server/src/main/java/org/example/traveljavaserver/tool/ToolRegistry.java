@@ -9,7 +9,11 @@ import java.util.Map;
 
 /**
  * 工具注册中心：以 name() 为 key 存放，支持运行时新增工具。
+ *
+ * @deprecated v3 起由 Spring AI 的 {@code .tools(bean...)} 托管工具注册与调用，
+ *             本类仅保留给 legacy /chat 链路，T3 完成后退役。
  */
+@Deprecated
 @Component
 public class ToolRegistry {
 
