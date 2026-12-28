@@ -1,0 +1,239 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.6)
+
+2026-12-28T13:45:09.399+08:00  INFO 23476 --- [           main] o.e.t.TravelJavaServerApplication        : Starting TravelJavaServerApplication v0.0.1-SNAPSHOT using Java 25.0.2 with PID 23476 (D:\ai_tourism_assistant\travel-java-server\target\travel-java-server-0.0.1-SNAPSHOT.jar started by è±ª in D:\ai_tourism_assistant\travel-java-server)
+2026-12-28T13:45:09.407+08:00  INFO 23476 --- [           main] o.e.t.TravelJavaServerApplication        : No active profile set, falling back to 1 default profile: "default"
+2026-12-28T13:45:12.528+08:00  INFO 23476 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 3200 (http)
+2026-12-28T13:45:12.562+08:00  INFO 23476 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-28T13:45:12.563+08:00  INFO 23476 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.21]
+2026-12-28T13:45:12.626+08:00  INFO 23476 --- [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 3080 ms
+2026-12-28T13:45:12.980+08:00  INFO 23476 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-28T13:45:13.571+08:00  INFO 23476 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:travel user=SA
+2026-12-28T13:45:13.575+08:00  INFO 23476 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+Logging initialized using 'class org.apache.ibatis.logging.stdout.StdOutImpl' adapter.
+Get /192.168.137.1 network interface 
+Get network interface info: name:wireless_32770 (Microsoft Wi-Fi Direct Virtual Adapter #2)
+Initialization Sequence datacenterId:14 workerId:15
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.15 
+2026-12-28T13:45:16.154+08:00  INFO 23476 --- [           main] m.e.s.MybatisPlusApplicationContextAware : Register ApplicationContext instances org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext@56e8b606
+2026-12-28T13:45:16.783+08:00  INFO 23476 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 3200 (http) with context path '/'
+2026-12-28T13:45:16.808+08:00  INFO 23476 --- [           main] o.e.t.TravelJavaServerApplication        : Started TravelJavaServerApplication in 8.46 seconds (process running for 9.768)
+2026-12-28T13:45:22.571+08:00  INFO 23476 --- [nio-3200-exec-2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-28T13:45:22.572+08:00  INFO 23476 --- [nio-3200-exec-2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-28T13:45:22.573+08:00  INFO 23476 --- [nio-3200-exec-2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@1504c381] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@676768305 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO trip_plan ( plan_id, city, days, budget, total_budget, plan_json, tips, warnings, user_id ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ? )
+==> Parameters: tp-1798436790284(String), º¼Öİ(String), 1(Integer), 800.0(Double), 800.0(Double), {"success":true,"city":"º¼Öİ","days":1,"totalBudget":800.0,"dailyItinerary":[{"day":1,"date":"2023-10-01","morning":{"spot":"ËÕµÌ¡¢°×µÌ","duration":"3Ğ¡Ê±","transportation":"²½ĞĞ","description":"ÓÎÀÀËÕµÌ¡¢°×µÌ£¬ĞÀÉÍÎ÷ºşÊ®¾°¡£","ticket":"Ãâ·Ñ"},"afternoon":{"spot":"Î÷ºş","duration":"3Ğ¡Ê±","transportation":"²½ĞĞ»ò×â×ÔĞĞ³µ","description":"²Î¹ÛÎ÷ºş¾°Çø£¬¸ĞÊÜºş¹âÉ½É«¡£","ticket":"Ãâ·Ñ£¨²¿·Ö¾°µãÃÅÆ±ĞèÁí¹º£©"},"evening":{"spot":"ºş±õ²½ĞĞ½Ö","duration":"2Ğ¡Ê±","transportation":"²½ĞĞ","description":"ÔÚºş±õ²½ĞĞ½ÖÏíÓÃÍí²Í£¬Æ·³¢º¼ÖİÌØÉ«ÃÀÊ³¡£","ticket":"ÎŞ"}}],"budgetBreakdown":{"accommodation":150.0,"food":200.0,"transportation":100.0,"tickets":100.0,"other":50.0},"tips":["ÌáÇ°ÏÂÔØµØÍ¼ºÍ¹«¹²½»Í¨APP£¬·½±ã³öĞĞ¡£","×¢ÒâÎ÷ºş¾°ÇøµÄ¿ª·ÅÊ±¼äºÍÈËÁ÷Çé¿ö£¬±ÜÃâ¸ß·åÊ±¶Î¡£","º¼Öİ²ËÆ«Ìğ£¬½¨Òé³¢ÊÔÁú¾®ÏºÈÊ¡¢¶«ÆÂÈâµÈÌØÉ«²Ë¡£"],"warnings":["º¼ÖİÌìÆø¶à±ä£¬½¨ÒéĞ¯´øÓê¾ß¡£","Î÷ºş¾°ÇøÄÚ½ûÖ¹ÓÎÓ¾£¬Çë×¢Òâ°²È«¡£"],"error":"","rawResponse":"ĞĞ³Ì°²ÅÅÒÑÉú³É¡£"}(String), ÌáÇ°ÏÂÔØµØÍ¼ºÍ¹«¹²½»Í¨APP£¬·½±ã³öĞĞ¡£
+×¢ÒâÎ÷ºş¾°ÇøµÄ¿ª·ÅÊ±¼äºÍÈËÁ÷Çé¿ö£¬±ÜÃâ¸ß·åÊ±¶Î¡£
+º¼Öİ²ËÆ«Ìğ£¬½¨Òé³¢ÊÔÁú¾®ÏºÈÊ¡¢¶«ÆÂÈâµÈÌØÉ«²Ë¡£(String), º¼ÖİÌìÆø¶à±ä£¬½¨ÒéĞ¯´øÓê¾ß¡£
+Î÷ºş¾°ÇøÄÚ½ûÖ¹ÓÎÓ¾£¬Çë×¢Òâ°²È«¡£(String), guest(String)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@1504c381]
+2026-12-28T13:46:30.407+08:00  INFO 23476 --- [nio-3200-exec-2] o.e.t.service.TravelService              : [recommend] persisted planId=tp-1798436790284
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@a6a2505] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1463875351 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,plan_id,city,days,budget,total_budget,plan_json,tips,warnings,user_id,created_at FROM trip_plan ORDER BY created_at DESC LIMIT 20
+==> Parameters: 
+<==    Columns: ID, PLAN_ID, CITY, DAYS, BUDGET, TOTAL_BUDGET, PLAN_JSON, TIPS, WARNINGS, USER_ID, CREATED_AT
+<==        Row: 1, tp-1798436790284, º¼Öİ, 1, 800.0, 800.0, {"success":true,"city":"º¼Öİ","days":1,"totalBudget":800.0,"dailyItinerary":[{"day":1,"date":"2023-10-01","morning":{"spot":"ËÕµÌ¡¢°×µÌ","duration":"3Ğ¡Ê±","transportation":"²½ĞĞ","description":"ÓÎÀÀËÕµÌ¡¢°×µÌ£¬ĞÀÉÍÎ÷ºşÊ®¾°¡£","ticket":"Ãâ·Ñ"},"afternoon":{"spot":"Î÷ºş","duration":"3Ğ¡Ê±","transportation":"²½ĞĞ»ò×â×ÔĞĞ³µ","description":"²Î¹ÛÎ÷ºş¾°Çø£¬¸ĞÊÜºş¹âÉ½É«¡£","ticket":"Ãâ·Ñ£¨²¿·Ö¾°µãÃÅÆ±ĞèÁí¹º£©"},"evening":{"spot":"ºş±õ²½ĞĞ½Ö","duration":"2Ğ¡Ê±","transportation":"²½ĞĞ","description":"ÔÚºş±õ²½ĞĞ½ÖÏíÓÃÍí²Í£¬Æ·³¢º¼ÖİÌØÉ«ÃÀÊ³¡£","ticket":"ÎŞ"}}],"budgetBreakdown":{"accommodation":150.0,"food":200.0,"transportation":100.0,"tickets":100.0,"other":50.0},"tips":["ÌáÇ°ÏÂÔØµØÍ¼ºÍ¹«¹²½»Í¨APP£¬·½±ã³öĞĞ¡£","×¢ÒâÎ÷ºş¾°ÇøµÄ¿ª·ÅÊ±¼äºÍÈËÁ÷Çé¿ö£¬±ÜÃâ¸ß·åÊ±¶Î¡£","º¼Öİ²ËÆ«Ìğ£¬½¨Òé³¢ÊÔÁú¾®ÏºÈÊ¡¢¶«ÆÂÈâµÈÌØÉ«²Ë¡£"],"warnings":["º¼ÖİÌìÆø¶à±ä£¬½¨ÒéĞ¯´øÓê¾ß¡£","Î÷ºş¾°ÇøÄÚ½ûÖ¹ÓÎÓ¾£¬Çë×¢Òâ°²È«¡£"],"error":"","rawResponse":"ĞĞ³Ì°²ÅÅÒÑÉú³É¡£"}, ÌáÇ°ÏÂÔØµØÍ¼ºÍ¹«¹²½»Í¨APP£¬·½±ã³öĞĞ¡£
+×¢ÒâÎ÷ºş¾°ÇøµÄ¿ª·ÅÊ±¼äºÍÈËÁ÷Çé¿ö£¬±ÜÃâ¸ß·åÊ±¶Î¡£
+º¼Öİ²ËÆ«Ìğ£¬½¨Òé³¢ÊÔÁú¾®ÏºÈÊ¡¢¶«ÆÂÈâµÈÌØÉ«²Ë¡£, º¼ÖİÌìÆø¶à±ä£¬½¨ÒéĞ¯´øÓê¾ß¡£
+Î÷ºş¾°ÇøÄÚ½ûÖ¹ÓÎÓ¾£¬Çë×¢Òâ°²È«¡£, guest, 2026-12-28 13:46:30.388612
+<==      Total: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@a6a2505]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@6cd132dc] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1645662518 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,plan_id,city,days,budget,total_budget,plan_json,tips,warnings,user_id,created_at FROM trip_plan ORDER BY created_at DESC LIMIT 20
+==> Parameters: 
+<==    Columns: ID, PLAN_ID, CITY, DAYS, BUDGET, TOTAL_BUDGET, PLAN_JSON, TIPS, WARNINGS, USER_ID, CREATED_AT
+<==        Row: 1, tp-1798436790284, º¼Öİ, 1, 800.0, 800.0, {"success":true,"city":"º¼Öİ","days":1,"totalBudget":800.0,"dailyItinerary":[{"day":1,"date":"2023-10-01","morning":{"spot":"ËÕµÌ¡¢°×µÌ","duration":"3Ğ¡Ê±","transportation":"²½ĞĞ","description":"ÓÎÀÀËÕµÌ¡¢°×µÌ£¬ĞÀÉÍÎ÷ºşÊ®¾°¡£","ticket":"Ãâ·Ñ"},"afternoon":{"spot":"Î÷ºş","duration":"3Ğ¡Ê±","transportation":"²½ĞĞ»ò×â×ÔĞĞ³µ","description":"²Î¹ÛÎ÷ºş¾°Çø£¬¸ĞÊÜºş¹âÉ½É«¡£","ticket":"Ãâ·Ñ£¨²¿·Ö¾°µãÃÅÆ±ĞèÁí¹º£©"},"evening":{"spot":"ºş±õ²½ĞĞ½Ö","duration":"2Ğ¡Ê±","transportation":"²½ĞĞ","description":"ÔÚºş±õ²½ĞĞ½ÖÏíÓÃÍí²Í£¬Æ·³¢º¼ÖİÌØÉ«ÃÀÊ³¡£","ticket":"ÎŞ"}}],"budgetBreakdown":{"accommodation":150.0,"food":200.0,"transportation":100.0,"tickets":100.0,"other":50.0},"tips":["ÌáÇ°ÏÂÔØµØÍ¼ºÍ¹«¹²½»Í¨APP£¬·½±ã³öĞĞ¡£","×¢ÒâÎ÷ºş¾°ÇøµÄ¿ª·ÅÊ±¼äºÍÈËÁ÷Çé¿ö£¬±ÜÃâ¸ß·åÊ±¶Î¡£","º¼Öİ²ËÆ«Ìğ£¬½¨Òé³¢ÊÔÁú¾®ÏºÈÊ¡¢¶«ÆÂÈâµÈÌØÉ«²Ë¡£"],"warnings":["º¼ÖİÌìÆø¶à±ä£¬½¨ÒéĞ¯´øÓê¾ß¡£","Î÷ºş¾°ÇøÄÚ½ûÖ¹ÓÎÓ¾£¬Çë×¢Òâ°²È«¡£"],"error":"","rawResponse":"ĞĞ³Ì°²ÅÅÒÑÉú³É¡£"}, ÌáÇ°ÏÂÔØµØÍ¼ºÍ¹«¹²½»Í¨APP£¬·½±ã³öĞĞ¡£
+×¢ÒâÎ÷ºş¾°ÇøµÄ¿ª·ÅÊ±¼äºÍÈËÁ÷Çé¿ö£¬±ÜÃâ¸ß·åÊ±¶Î¡£
+º¼Öİ²ËÆ«Ìğ£¬½¨Òé³¢ÊÔÁú¾®ÏºÈÊ¡¢¶«ÆÂÈâµÈÌØÉ«²Ë¡£, º¼ÖİÌìÆø¶à±ä£¬½¨ÒéĞ¯´øÓê¾ß¡£
+Î÷ºş¾°ÇøÄÚ½ûÖ¹ÓÎÓ¾£¬Çë×¢Òâ°²È«¡£, guest, 2026-12-28 13:46:30.388612
+<==      Total: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@6cd132dc]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@2336b5e2] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1916516344 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,session_id,title,user_id,created_at,updated_at FROM chat_session WHERE (session_id = ?) LIMIT 1
+==> Parameters: day1-smoke(String)
+<==      Total: 0
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@2336b5e2]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@45f83334] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1561647736 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_session ( session_id, title, user_id, created_at, updated_at ) VALUES ( ?, ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), ĞÂ¶Ô»° day1-s(String), guest(String), 2026-12-28T13:46:46.494628100(LocalDateTime), 2026-12-28T13:46:46.494628100(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@45f83334]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@56ea73b7] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@769045512 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), user(String), ÄãºÃ£¬Ö»»Ø¸´ÊÕµ½(String), 2026-12-28T13:46:46.498629(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@56ea73b7]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@e90ab04] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@155327476 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,session_id,role,content,tool_name,tool_call_id,tool_calls,created_at FROM chat_message WHERE (session_id = ?) ORDER BY created_at DESC,id DESC LIMIT 50
+==> Parameters: day1-smoke(String)
+<==    Columns: ID, SESSION_ID, ROLE, CONTENT, TOOL_NAME, TOOL_CALL_ID, TOOL_CALLS, CREATED_AT
+<==        Row: 1, day1-smoke, user, ÄãºÃ£¬Ö»»Ø¸´ÊÕµ½, null, null, null, 2026-12-28 13:46:46.498629
+<==      Total: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@e90ab04]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@61943d45] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1898637092 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), assistant(String), ÊÕµ½¡£(String), 2026-12-28T13:47:01.792025900(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@61943d45]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@444f0e45] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1250486460 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,session_id,title,user_id,created_at,updated_at FROM chat_session WHERE (session_id = ?) LIMIT 1
+==> Parameters: day1-smoke(String)
+<==    Columns: ID, SESSION_ID, TITLE, USER_ID, CREATED_AT, UPDATED_AT
+<==        Row: 2, day1-smoke, ĞÂ¶Ô»° day1-s, guest, 2026-12-28 13:46:46.494628, 2026-12-28 13:46:46.494628
+<==      Total: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@444f0e45]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@4eb76535] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@989080512 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: UPDATE chat_session SET session_id=?, title=?, user_id=?, created_at=?, updated_at=? WHERE id=?
+==> Parameters: day1-smoke(String), ĞÂ¶Ô»° day1-s(String), guest(String), 2026-12-28T13:46:46.494628(LocalDateTime), 2026-12-28T13:47:06.645885500(LocalDateTime), 2(Long)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@4eb76535]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@68cdda56] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1347926327 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), user(String), ±±¾©ÓĞÄÄĞ©ÃÀÊ³£¿Çëµ÷ÓÃ¹¤¾ß²éÒ»ÏÂ(String), 2026-12-28T13:47:06.656902200(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@68cdda56]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@734f70f7] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1957364786 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,session_id,role,content,tool_name,tool_call_id,tool_calls,created_at FROM chat_message WHERE (session_id = ?) ORDER BY created_at DESC,id DESC LIMIT 50
+==> Parameters: day1-smoke(String)
+<==    Columns: ID, SESSION_ID, ROLE, CONTENT, TOOL_NAME, TOOL_CALL_ID, TOOL_CALLS, CREATED_AT
+<==        Row: 3, day1-smoke, user, ±±¾©ÓĞÄÄĞ©ÃÀÊ³£¿Çëµ÷ÓÃ¹¤¾ß²éÒ»ÏÂ, null, null, null, 2026-12-28 13:47:06.656902
+<==        Row: 2, day1-smoke, assistant, ÊÕµ½¡£, null, null, null, 2026-12-28 13:47:01.792026
+<==        Row: 1, day1-smoke, user, ÄãºÃ£¬Ö»»Ø¸´ÊÕµ½, null, null, null, 2026-12-28 13:46:46.498629
+<==      Total: 3
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@734f70f7]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@72b26f9b] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@532803323 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT * FROM attraction_kb WHERE city = ? AND (name LIKE '%' || ? || '%' OR tags LIKE '%' || ? || '%' OR description LIKE '%' || ? || '%' OR category LIKE '%' || ? || '%') ORDER BY rating DESC LIMIT ?
+==> Parameters: ±±¾©(String), ±±¾©ÓĞÄÄĞ©ÃÀÊ³£¿Çëµ÷ÓÃ¹¤¾ß²éÒ»ÏÂ(String), ±±¾©ÓĞÄÄĞ©ÃÀÊ³£¿Çëµ÷ÓÃ¹¤¾ß²éÒ»ÏÂ(String), ±±¾©ÓĞÄÄĞ©ÃÀÊ³£¿Çëµ÷ÓÃ¹¤¾ß²éÒ»ÏÂ(String), ±±¾©ÓĞÄÄĞ©ÃÀÊ³£¿Çëµ÷ÓÃ¹¤¾ß²éÒ»ÏÂ(String), 3(Integer)
+<==      Total: 0
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@72b26f9b]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@14f3784a] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@602078109 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, tool_calls, created_at ) VALUES ( ?, ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), assistant(String), (String), [{"id":"call_uc6a5n5n","type":"function","function":{"name":"search_attractions","arguments":"{\"city\":\"±±¾©\",\"keyword\":\"ÃÀÊ³\"}"}}](String), 2026-12-28T13:47:47.049846600(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@14f3784a]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@1f58a837] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@390015098 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT * FROM attraction_kb WHERE city = ? AND (name LIKE '%' || ? || '%' OR tags LIKE '%' || ? || '%' OR description LIKE '%' || ? || '%' OR category LIKE '%' || ? || '%') ORDER BY rating DESC LIMIT ?
+==> Parameters: ±±¾©(String), ÃÀÊ³(String), ÃÀÊ³(String), ÃÀÊ³(String), ÃÀÊ³(String), 5(Integer)
+<==    Columns: ID, CITY, NAME, CATEGORY, DESCRIPTION, TAGS, RATING
+<==        Row: 6, ±±¾©, È«¾ÛµÂ¿¾Ñ¼, ÃÀÊ³, ÖĞ»ªÀÏ×ÖºÅ£¬Ê¼´´ÓÚ1864Äê£¬ÒÔ¹ÒÂ¯¿¾Ñ¼ÎÅÃûÊÀ½ç£¬±»ÓşÎª"ÌìÏÂµÚÒ»ÃÀÎ¶"¡£, ¿¾Ñ¼,ÀÏ×ÖºÅ,¾©²Ë,±Ø³Ô, 4.7
+<==        Row: 7, ±±¾©, Õ¨½´Ãæ, ÃÀÊ³, ±±¾©´«Í³µÄÃæÊ³£¬ÒÔ»Æ½´³´ÖÆµÄÈâÄ©½½ÔÚÊÖ¹¤ß¦ÖÆµÄÃæÌõÉÏ£¬Åä»Æ¹ÏË¿µÈ²ËÂë¡£, ÃæÊ³,¾©Î¶,Ğ¡³Ô, 4.3
+<==      Total: 2
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@1f58a837]
+2026-12-28T13:47:47.057+08:00  INFO 23476 --- [chat-day1-smoke] o.e.t.tool.AttractionSearchTool          : [Tool:search_attractions] city=åŒ—äº¬, keyword=ç¾é£Ÿ, hits=2
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@77b3d3a] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@543477923 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, tool_name, tool_call_id, created_at ) VALUES ( ?, ?, ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), tool(String), [{"id":6,"city":"±±¾©","name":"È«¾ÛµÂ¿¾Ñ¼","category":"ÃÀÊ³","description":"ÖĞ»ªÀÏ×ÖºÅ£¬Ê¼´´ÓÚ1864Äê£¬ÒÔ¹ÒÂ¯¿¾Ñ¼ÎÅÃûÊÀ½ç£¬±»ÓşÎª\"ÌìÏÂµÚÒ»ÃÀÎ¶\"¡£","tags":"¿¾Ñ¼,ÀÏ×ÖºÅ,¾©²Ë,±Ø³Ô","rating":4.7},{"id":7,"city":"±±¾©","name":"Õ¨½´Ãæ","category":"ÃÀÊ³","description":"±±¾©´«Í³µÄÃæÊ³£¬ÒÔ»Æ½´³´ÖÆµÄÈâÄ©½½ÔÚÊÖ¹¤ß¦ÖÆµÄÃæÌõÉÏ£¬Åä»Æ¹ÏË¿µÈ²ËÂë¡£","tags":"ÃæÊ³,¾©Î¶,Ğ¡³Ô","rating":4.3}](String), search_attractions(String), call_uc6a5n5n(String), 2026-12-28T13:47:47.063537900(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@77b3d3a]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@1de8b685] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@936939577 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), assistant(String), ±±¾©µÄÃÀÊ³¿ÉÌ«ÓĞÌØÉ«À²£¡ÍÆ¼öÄã³¢ÊÔ£º
+
+1. **È«¾ÛµÂ¿¾Ñ¼**  
+   ÖĞ»ªÀÏ×ÖºÅ£¬1864Äê´´Á¢£¬¹ÒÂ¯¿¾Ñ¼Æ¤´àÈâÄÛ£¬ÊÇ±±¾©ÃÀÊ³µÄ´ú±í£¬Ò»¶¨ÒªÊÔÊÔ£¡
+
+2. **Õ¨½´Ãæ**  
+   ´«Í³¾©Î¶ÃæÊ³£¬ÓÃ»Æ½´³´ÈâÄ©½½ÔÚÊÖ¹¤ÃæÌõÉÏ£¬Åä»Æ¹ÏË¿ºÍ¶¹Ñ¿£¬¿Ú¸Ğ·á¸»£¬ÊÇ±¾µØÈË°®µÄ½ÖÍ·Ğ¡³Ô¡£
+
+Èç¹ûĞèÒª¸ü¶àÍÆ¼ö£¬¿ÉÒÔ¸æËßÎÒÄãµÄÔ¤ËãºÍĞĞ³ÌÌìÊıÅ¶¡«(String), 2026-12-28T13:48:39.990217600(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@1de8b685]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@647f1af8] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1790502919 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,session_id,title,user_id,created_at,updated_at FROM chat_session WHERE (session_id = ?) LIMIT 1
+==> Parameters: day1-smoke(String)
+<==    Columns: ID, SESSION_ID, TITLE, USER_ID, CREATED_AT, UPDATED_AT
+<==        Row: 2, day1-smoke, ĞÂ¶Ô»° day1-s, guest, 2026-12-28 13:46:46.494628, 2026-12-28 13:47:06.645886
+<==      Total: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@647f1af8]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@6e877188] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@730194492 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: UPDATE chat_session SET session_id=?, title=?, user_id=?, created_at=?, updated_at=? WHERE id=?
+==> Parameters: day1-smoke(String), ĞÂ¶Ô»° day1-s(String), guest(String), 2026-12-28T13:46:46.494628(LocalDateTime), 2026-12-28T13:48:45.717406400(LocalDateTime), 2(Long)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@6e877188]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@37b1856e] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@442805071 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), user(String), Ğ»Ğ»£¬ÓÃÒ»¾ä»°×Ü½á(String), 2026-12-28T13:48:45.719406600(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@37b1856e]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@4fba92ba] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@1269439859 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: SELECT id,session_id,role,content,tool_name,tool_call_id,tool_calls,created_at FROM chat_message WHERE (session_id = ?) ORDER BY created_at DESC,id DESC LIMIT 50
+==> Parameters: day1-smoke(String)
+<==    Columns: ID, SESSION_ID, ROLE, CONTENT, TOOL_NAME, TOOL_CALL_ID, TOOL_CALLS, CREATED_AT
+<==        Row: 7, day1-smoke, user, Ğ»Ğ»£¬ÓÃÒ»¾ä»°×Ü½á, null, null, null, 2026-12-28 13:48:45.719407
+<==        Row: 6, day1-smoke, assistant, ±±¾©µÄÃÀÊ³¿ÉÌ«ÓĞÌØÉ«À²£¡ÍÆ¼öÄã³¢ÊÔ£º
+
+1. **È«¾ÛµÂ¿¾Ñ¼**  
+   ÖĞ»ªÀÏ×ÖºÅ£¬1864Äê´´Á¢£¬¹ÒÂ¯¿¾Ñ¼Æ¤´àÈâÄÛ£¬ÊÇ±±¾©ÃÀÊ³µÄ´ú±í£¬Ò»¶¨ÒªÊÔÊÔ£¡
+
+2. **Õ¨½´Ãæ**  
+   ´«Í³¾©Î¶ÃæÊ³£¬ÓÃ»Æ½´³´ÈâÄ©½½ÔÚÊÖ¹¤ÃæÌõÉÏ£¬Åä»Æ¹ÏË¿ºÍ¶¹Ñ¿£¬¿Ú¸Ğ·á¸»£¬ÊÇ±¾µØÈË°®µÄ½ÖÍ·Ğ¡³Ô¡£
+
+Èç¹ûĞèÒª¸ü¶àÍÆ¼ö£¬¿ÉÒÔ¸æËßÎÒÄãµÄÔ¤ËãºÍĞĞ³ÌÌìÊıÅ¶¡«, null, null, null, 2026-12-28 13:48:39.990218
+<==        Row: 5, day1-smoke, tool, [{"id":6,"city":"±±¾©","name":"È«¾ÛµÂ¿¾Ñ¼","category":"ÃÀÊ³","description":"ÖĞ»ªÀÏ×ÖºÅ£¬Ê¼´´ÓÚ1864Äê£¬ÒÔ¹ÒÂ¯¿¾Ñ¼ÎÅÃûÊÀ½ç£¬±»ÓşÎª\"ÌìÏÂµÚÒ»ÃÀÎ¶\"¡£","tags":"¿¾Ñ¼,ÀÏ×ÖºÅ,¾©²Ë,±Ø³Ô","rating":4.7},{"id":7,"city":"±±¾©","name":"Õ¨½´Ãæ","category":"ÃÀÊ³","description":"±±¾©´«Í³µÄÃæÊ³£¬ÒÔ»Æ½´³´ÖÆµÄÈâÄ©½½ÔÚÊÖ¹¤ß¦ÖÆµÄÃæÌõÉÏ£¬Åä»Æ¹ÏË¿µÈ²ËÂë¡£","tags":"ÃæÊ³,¾©Î¶,Ğ¡³Ô","rating":4.3}], search_attractions, call_uc6a5n5n, null, 2026-12-28 13:47:47.063538
+<==        Row: 4, day1-smoke, assistant, , null, null, [{"id":"call_uc6a5n5n","type":"function","function":{"name":"search_attractions","arguments":"{\"city\":\"±±¾©\",\"keyword\":\"ÃÀÊ³\"}"}}], 2026-12-28 13:47:47.049847
+<==        Row: 3, day1-smoke, user, ±±¾©ÓĞÄÄĞ©ÃÀÊ³£¿Çëµ÷ÓÃ¹¤¾ß²éÒ»ÏÂ, null, null, null, 2026-12-28 13:47:06.656902
+<==        Row: 2, day1-smoke, assistant, ÊÕµ½¡£, null, null, null, 2026-12-28 13:47:01.792026
+<==        Row: 1, day1-smoke, user, ÄãºÃ£¬Ö»»Ø¸´ÊÕµ½, null, null, null, 2026-12-28 13:46:46.498629
+<==      Total: 7
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@4fba92ba]
+Creating a new SqlSession
+SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@7e0e93d8] was not registered for synchronization because synchronization is not active
+JDBC Connection [HikariProxyConnection@2105191285 wrapping conn0: url=jdbc:h2:mem:travel user=SA] will not be managed by Spring
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==> Parameters: day1-smoke(String), assistant(String), ±±¾©µÄÃÀÊ³ÍÆ¼öÊ×Ñ¡È«¾ÛµÂ¿¾Ñ¼£¨ÖĞ»ªÀÏ×ÖºÅ£¬±Ø³Ô£©ºÍµØµÀÕ¨½´Ãæ£¨¾©Î¶ÃæÊ³£¬Åä²Ë·á¸»£©£¬Á½Õß¶¼ÊÇÌåÑéÀÏ±±¾©·çÎ¶µÄ²»¿É´í¹ıÖ®Ñ¡£¡(String), 2026-12-28T13:49:24.974338500(LocalDateTime)
+<==    Updates: 1
+Closing non transactional SqlSession [org.apache.ibatis.session.defaults.DefaultSqlSession@7e0e93d8]
