@@ -47,6 +47,7 @@ public class TravelService {
     private final ToolRegistry toolRegistry;
     private final RagService ragService;
     private final TravelPlanner travelPlanner;
+    private final ChatHistoryAssembler historyAssembler;
 
     @Value("${llm.api-key}")
     private String apiKey;
@@ -140,12 +141,12 @@ public class TravelService {
     private void doChat(String sessionId, String userMessage, SseEmitter emitter) {
         try {
             // 1) 确保 session 存在
-            ChatSession session = ensureSession(sessionId);
+            ensureSession(sessionId);
 
             // 2) 保存用户消息
             saveMessage(sessionId, "user", userMessage, null, null, null);
 
-            // 3) 加载历史上下文
+            // 3) 加载历史上下文（最新窗口 + 工具消息成对重建）
             List<Map<String, Object>> history = loadHistoryMessages(sessionId);
 
             // 4) RAG 增强：从用户消息中检索相关知识，写入 system 提示
@@ -159,14 +160,14 @@ public class TravelService {
 
             // 6) Function Calling 主循环：最多 maxToolRounds 轮
             List<Map<String, Object>> tools = toolRegistry.definitions();
-            StringBuilder assistantContent = new StringBuilder();
-            List<Map<String, Object>> toolCalls = new ArrayList<>();
             int round = 0;
             boolean finish = false;
+            String finalAnswer = null;
 
             while (round < maxToolRounds && !finish) {
                 round++;
-                final int currentRound = round;
+                // 每轮流式文本与 tool_calls 分片各自归集，避免跨轮残留
+                StringBuilder roundContent = new StringBuilder();
                 final String[] toolCallsJsonAccum = {""};
                 final List<Map<String, Object>> currentCalls = new ArrayList<>();
 
@@ -174,23 +175,21 @@ public class TravelService {
                     JsonNode delta = choice.path("delta");
                     String content = delta.path("content").asText("");
                     if (!content.isEmpty()) {
-                        assistantContent.append(content);
+                        roundContent.append(content);
                         sendChunk(emitter, content);
                     }
                     JsonNode tcs = delta.path("tool_calls");
                     if (tcs.isArray() && tcs.size() > 0) {
                         for (JsonNode call : tcs) {
-                            // 简化：每段增量累加到 raw 字符串
+                            // 流式分片累积（按 index 合并的缺陷留给 Day 2 的 T3 由 Spring AI 托管修复）
                             toolCallsJsonAccum[0] += call.toString();
                         }
                     }
                 });
 
-                // 解析本轮 tool_calls（流式累积后做一次性合并）
+                // 解析本轮 tool_calls
                 if (!toolCallsJsonAccum[0].isEmpty()) {
-                    // 真实场景中需按 index 合并，这里简化处理
                     sendChunk(emitter, "\n\n[工具调用中...]\n\n");
-                    // 直接解析最后一帧（仅作演示，生产应按 OpenAI 协议合并）
                     JsonNode parsed = tryParseToolCalls(toolCallsJsonAccum[0]);
                     if (parsed != null) {
                         for (JsonNode call : parsed) {
@@ -198,23 +197,28 @@ public class TravelService {
                             String name = call.path("function").path("name").asText("");
                             String args = call.path("function").path("arguments").asText("");
                             currentCalls.add(Map.of("id", id, "name", name, "arguments", args));
-                            toolCalls.add(Map.of("id", id, "name", name, "arguments", args));
                         }
                     }
                 }
 
+                String roundText = roundContent.toString();
                 if (currentCalls.isEmpty()) {
                     // 没有工具调用 → 本轮就是最终答案
                     finish = true;
+                    finalAnswer = roundText;
                     break;
                 }
 
-                // 把本轮 assistant 消息（含 tool_calls）加入上下文
+                // 把本轮 assistant 消息（含标准 OpenAI tool_calls）加入上下文并落库，
+                // 这样下一轮 loadHistoryMessages 才能重建出合法的 assistant(tool_calls) -> tool 配对
+                List<Map<String, Object>> standardCalls = toOpenAiToolCalls(currentCalls);
                 Map<String, Object> assistantMsg = new LinkedHashMap<>();
                 assistantMsg.put("role", "assistant");
-                assistantMsg.put("content", assistantContent.toString());
-                assistantMsg.put("tool_calls", toolCalls);
+                assistantMsg.put("content", roundText);
+                assistantMsg.put("tool_calls", standardCalls);
                 messages.add(assistantMsg);
+                saveMessage(sessionId, "assistant", roundText, null, null,
+                        objectMapper.writeValueAsString(standardCalls));
 
                 // 7) 执行工具 + 工具结果回传
                 for (Map<String, Object> c : currentCalls) {
@@ -235,15 +239,12 @@ public class TravelService {
                     // 保存工具消息
                     saveMessage(sessionId, "tool", toolResult, name, id, null);
                 }
-
-                // 清空本轮累积，进入下一轮
-                assistantContent.setLength(0);
-                toolCalls.clear();
             }
 
-            // 8) 保存 assistant 最终回复
-            saveMessage(sessionId, "assistant", assistantContent.toString(), null, null,
-                    toolCalls.isEmpty() ? null : objectMapper.writeValueAsString(toolCalls));
+            // 8) 保存最终 assistant 回复（仅最终轮，避免重复落库）
+            if (finish && finalAnswer != null && !finalAnswer.isBlank()) {
+                saveMessage(sessionId, "assistant", finalAnswer, null, null, null);
+            }
 
             // 9) 发送结束标记
             emitter.send(SseEmitter.event().data(objectMapper.writeValueAsString(StreamDoneVO.of())));
@@ -257,6 +258,22 @@ public class TravelService {
             }
             emitter.completeWithError(e);
         }
+    }
+
+    /** 把内部 {id,name,arguments} 转成 OpenAI 协议标准 tool_calls 结构。 */
+    private List<Map<String, Object>> toOpenAiToolCalls(List<Map<String, Object>> calls) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Map<String, Object> call : calls) {
+            Map<String, Object> function = new LinkedHashMap<>();
+            function.put("name", call.get("name"));
+            function.put("arguments", call.get("arguments"));
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", call.get("id"));
+            item.put("type", "function");
+            item.put("function", function);
+            result.add(item);
+        }
+        return result;
     }
 
     /** 极简 tool_calls 解析（仅作演示） */
@@ -306,26 +323,16 @@ public class TravelService {
      * 2) assistant(tool_calls) 与 tool 响应成对校验，过滤孤立 tool 消息与不完整工具调用。
      */
     private List<Map<String, Object>> loadHistoryMessages(String sessionId) {
+        int fetchLimit = Math.max(maxHistory * 6, 50);
         LambdaQueryWrapper<ChatMessage> q = new LambdaQueryWrapper<>();
         q.eq(ChatMessage::getSessionId, sessionId)
-                .orderByAsc(ChatMessage::getCreatedAt)
-                .last("LIMIT " + (maxHistory * 2));
-        List<ChatMessage> all = chatMessageMapper.selectList(q);
-        // 取最近 maxHistory 条（user/assistant，忽略 tool 以简化）
-        List<ChatMessage> recent = all.stream()
-                .filter(m -> "user".equals(m.getRole()) || "assistant".equals(m.getRole()))
-                .reduce(new ArrayList<ChatMessage>(), (acc, m) -> {
-                    acc.add(m);
-                    return acc.size() > maxHistory ? new ArrayList<>(acc.subList(1, acc.size())) : acc;
-                }, (a, b) -> a);
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (ChatMessage m : recent) {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("role", m.getRole());
-            map.put("content", m.getContent() == null ? "" : m.getContent());
-            result.add(map);
-        }
-        return result;
+                .orderByDesc(ChatMessage::getCreatedAt)
+                .orderByDesc(ChatMessage::getId)
+                .last("LIMIT " + fetchLimit);
+        List<ChatMessage> desc = chatMessageMapper.selectList(q);
+        List<ChatMessage> asc = new ArrayList<>(desc);
+        Collections.reverse(asc);
+        return historyAssembler.assemble(asc, maxHistory);
     }
 
     private void saveMessage(String sessionId, String role, String content,
