@@ -21,6 +21,7 @@ import org.example.traveljavaserver.vo.TravelRecommendVO;
 import org.example.traveljavaserver.tool.Tool;
 import org.example.traveljavaserver.tool.ToolRegistry;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -45,6 +46,7 @@ public class TravelService {
     private final ChatMessageMapper chatMessageMapper;
     private final ToolRegistry toolRegistry;
     private final RagService ragService;
+    private final TravelPlanner travelPlanner;
 
     @Value("${llm.api-key}")
     private String apiKey;
@@ -69,36 +71,44 @@ public class TravelService {
 
     // ======================== 行程规划（同步 + 持久化） ========================
 
+    /**
+     * v3：行程生成迁移到 Spring AI Structured Output（TravelPlanner），并加 Caffeine 缓存。
+     * 失败结果（success=false 或异常）不进入缓存，避免一次超时/解析失败被缓存 2 小时。
+     */
+    @Cacheable(cacheNames = "trips", key = "#city + ':' + #days + ':' + #budget",
+            unless = "#result == null || #result.success == false")
     public TravelRecommendVO recommend(String city, Integer days, Double budget) {
-        TravelRecommendVO result = new TravelRecommendVO();
+        TravelRecommendVO result;
         try {
-            String prompt = buildTravelPrompt(city, budget, days);
-            String response = llmUtils.chat(null, prompt);
-            result = parseTravelResponse(response);
-            // 持久化
-            try {
-                String planId = "tp-" + System.currentTimeMillis();
-                TripPlan p = new TripPlan();
-                p.setPlanId(planId);
-                p.setCity(city);
-                p.setDays(days);
-                p.setBudget(budget);
-                p.setTotalBudget(result.getTotalBudget() != null ? result.getTotalBudget() : budget);
-                p.setPlanJson(response);
-                if (result.getTips() != null) p.setTips(String.join("\n", result.getTips()));
-                if (result.getWarnings() != null) p.setWarnings(String.join("\n", result.getWarnings()));
-                p.setUserId("guest");
-                tripPlanMapper.insert(p);
-                log.info("[recommend] persisted planId={}", planId);
-            } catch (Exception pe) {
-                log.warn("[recommend] persist failed: {}", pe.getMessage());
-            }
-            return result;
+            result = travelPlanner.plan(city, days, budget);
         } catch (Exception e) {
             log.error("[recommend] failed", e);
-            result.setSuccess(false);
-            result.setError("旅游推荐失败: " + e.getMessage());
-            return result;
+            TravelRecommendVO err = new TravelRecommendVO();
+            err.setSuccess(false);
+            err.setError("旅游推荐失败: " + e.getMessage());
+            return err;
+        }
+        persistPlan(city, days, budget, result);
+        return result;
+    }
+
+    private void persistPlan(String city, Integer days, Double budget, TravelRecommendVO result) {
+        try {
+            String planId = "tp-" + System.currentTimeMillis();
+            TripPlan p = new TripPlan();
+            p.setPlanId(planId);
+            p.setCity(city);
+            p.setDays(days);
+            p.setBudget(budget);
+            p.setTotalBudget(result.getTotalBudget() != null ? result.getTotalBudget() : budget);
+            p.setPlanJson(objectMapper.writeValueAsString(result));
+            if (result.getTips() != null) p.setTips(String.join("\n", result.getTips()));
+            if (result.getWarnings() != null) p.setWarnings(String.join("\n", result.getWarnings()));
+            p.setUserId("guest");
+            tripPlanMapper.insert(p);
+            log.info("[recommend] persisted planId={}", planId);
+        } catch (Exception pe) {
+            log.warn("[recommend] persist failed: {}", pe.getMessage());
         }
     }
 
@@ -113,72 +123,6 @@ public class TravelService {
         q.eq(TripPlan::getPlanId, planId).last("LIMIT 1");
         List<TripPlan> list = tripPlanMapper.selectList(q);
         return list.isEmpty() ? null : list.get(0);
-    }
-
-    private TravelRecommendVO parseTravelResponse(String response) {
-        TravelRecommendVO result = new TravelRecommendVO();
-        try {
-            String json = extractJson(response);
-            if (json != null) {
-                result = objectMapper.readValue(json, TravelRecommendVO.class);
-            } else {
-                result.setSuccess(false);
-                result.setError("未能从响应中提取JSON");
-                result.setRawResponse(response);
-            }
-        } catch (Exception e) {
-            result.setSuccess(false);
-            result.setError("JSON解析失败: " + e.getMessage());
-            result.setRawResponse(response);
-        }
-        return result;
-    }
-
-    private String extractJson(String response) {
-        if (response == null || response.isEmpty()) return null;
-        String[] patterns = {"```json\\n([\\s\\S]*?)\\n```", "```\\n([\\s\\S]*?)\\n```"};
-        for (String p : patterns) {
-            java.util.regex.Pattern re = java.util.regex.Pattern.compile(p);
-            java.util.regex.Matcher m = re.matcher(response);
-            if (m.find()) return m.group(1);
-        }
-        int start = response.indexOf('{');
-        int end = response.lastIndexOf('}');
-        if (start != -1 && end != -1 && end > start) return response.substring(start, end + 1);
-        return null;
-    }
-
-    private String buildTravelPrompt(String city, Double budget, Integer days) {
-        return "你是一个专业的旅游规划师，擅长根据用户的需求生成详细的旅行行程。\n\n" +
-                "请根据以下信息为用户生成一份详细的旅游规划：\n" +
-                "- 目的地城市：" + city + "\n" +
-                "- 预算：" + budget + "元\n" +
-                "- 旅行天数：" + days + "天\n\n" +
-                "要求：\n1. 每天的行程安排（上午、下午、晚上）\n2. 每个景点的详细介绍\n3. 交通建议\n4. 预算分配明细\n5. 注意事项\n\n" +
-                "请只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块。结构严格如下：\n" +
-                "{\n" +
-                "  \"success\": true,\n" +
-                "  \"city\": \"城市名\",\n" +
-                "  \"days\": 天数,\n" +
-                "  \"totalBudget\": 总预算,\n" +
-                "  \"dailyItinerary\": [\n" +
-                "    {\n" +
-                "      \"day\": 1,\n" +
-                "      \"date\": \"第1天\",\n" +
-                "      \"morning\": {\"spot\": \"景点名\", \"duration\": \"预计停留时长\", \"ticket\": \"门票信息\", \"transportation\": \"到达方式\", \"description\": \"景点介绍\"},\n" +
-                "      \"afternoon\": {\"spot\": \"景点名\", \"duration\": \"预计停留时长\", \"ticket\": \"门票信息\", \"transportation\": \"到达方式\", \"description\": \"景点介绍\"},\n" +
-                "      \"evening\": {\"spot\": \"景点名\", \"duration\": \"预计停留时长\", \"ticket\": \"门票信息\", \"transportation\": \"到达方式\", \"description\": \"景点介绍\"}\n" +
-                "    }\n" +
-                "  ],\n" +
-                "  \"budgetBreakdown\": {\"accommodation\": 住宿, \"food\": 餐饮, \"transportation\": 交通, \"tickets\": 门票, \"other\": 其他},\n" +
-                "  \"tips\": [\"提示1\", \"提示2\"],\n" +
-                "  \"warnings\": [\"注意1\"]\n" +
-                "}\n\n" +
-                "特别注意：\n" +
-                "1. 天数必须与要求一致，dailyItinerary 每天一条；\n" +
-                "2. morning/afternoon/evening 只能使用 spot、duration、ticket、transportation、description 这 5 个字段名，不得新增、改名或使用数组；\n" +
-                "3. 所有预算字段（totalBudget 与 budgetBreakdown 内部）必须是纯数字，不带“元”“¥”等单位；\n" +
-                "4. 确保 JSON 格式正确，可以被直接解析。";
     }
 
     // ======================== 多轮对话 + Function Calling ========================
@@ -356,6 +300,11 @@ public class TravelService {
         return s;
     }
 
+    /**
+     * 读取最近消息（按时间倒序取一批再翻正序），交给 ChatHistoryAssembler 做：
+     * 1) 只保留最新 maxHistory 条 user/assistant 窗口；
+     * 2) assistant(tool_calls) 与 tool 响应成对校验，过滤孤立 tool 消息与不完整工具调用。
+     */
     private List<Map<String, Object>> loadHistoryMessages(String sessionId) {
         LambdaQueryWrapper<ChatMessage> q = new LambdaQueryWrapper<>();
         q.eq(ChatMessage::getSessionId, sessionId)
