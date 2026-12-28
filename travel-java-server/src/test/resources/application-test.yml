@@ -1,0 +1,12 @@
+spring:
+  ai:
+    openai:
+      api-key: test-key
+      base-url: http://localhost:11434/v1
+      chat:
+        options:
+          model: qwen3:8b
+          temperature: 0
+      embedding:
+        options:
+          model: test-embedding

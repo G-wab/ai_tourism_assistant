@@ -6,6 +6,7 @@ import org.example.traveljavaserver.tool.WeatherTool;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * 真实项目应使用 @MockBean 隔离 LLM 依赖。
  */
 @SpringBootTest
+@ActiveProfiles("test")
 class ToolIntegrationTest {
 
     @Autowired AttractionSearchTool attractionTool;

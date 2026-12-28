@@ -16,6 +16,31 @@ spring:
       mode: always
       schema-locations: classpath:db/schema.sql
       data-locations: classpath:db/data.sql
+  # v3: Spring AI ChatClient（OpenAI 兼容协议）
+  # 实测 Spring AI 2.0.1 基于 openai-java SDK：base-url 必须带 /v1（SDK 只拼 /chat/completions）。
+  # 文档 v3 中“base-url 不带 /v1”适用于 Spring AI 1.x，2.0.1 下会 404，务必保留 /v1。
+  ai:
+    openai:
+      api-key: ${LLM_API_KEY}
+      base-url: ${AI_BASE_URL:http://localhost:11434/v1}
+      # 超时默认 60s 对长行程 JSON 不够；最大重试 1 次，避免超时后重复触发长耗时调用
+      timeout: ${AI_TIMEOUT:300s}
+      max-retries: ${AI_MAX_RETRIES:1}
+      chat:
+        options:
+          model: ${AI_MODEL:qwen3:8b}
+          temperature: 0.7
+          # 实测 Spring AI 2.0.1：请求级超时取 chat.options.timeout/max-retries（默认 60s/3 次），
+          # 仅设置 spring.ai.openai.timeout 会被请求默认值覆盖
+          timeout: ${AI_TIMEOUT:300s}
+          max-retries: ${AI_MAX_RETRIES:1}
+      embedding:
+        options:
+          model: ${EMBEDDING_MODEL:BAAI/bge-large-zh-v1.5}
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=2h
 
 mybatis-plus:
   configuration:
@@ -25,6 +50,7 @@ mybatis-plus:
     db-config:
       id-type: auto
 
+# Legacy /chat 链路（T3 流式迁移完成前保留；Spring AI 走 spring.ai.openai.*）
 llm:
   base-url: ${LLM_BASE_URL:http://localhost:11434/v1}
   model: ${LLM_MODEL:qwen3:8b}
