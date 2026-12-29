@@ -27,8 +27,10 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.ai.tool.metadata.ToolMetadata;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -40,8 +42,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
+import reactor.core.scheduler.Schedulers;
 
 /**
  * 流式对话编排服务：
@@ -51,7 +56,6 @@ import java.util.function.Supplier;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class ChatStreamService {
 
     private final ChatClient chatClient;
@@ -62,6 +66,7 @@ public class ChatStreamService {
     private final AttractionSearchTool attractionSearchTool;
     private final WeatherTool weatherTool;
     private final SaveTripPlanTool saveTripPlanTool;
+    private final ThreadPoolTaskExecutor chatExecutor;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${chat.max-history:8}")
@@ -70,6 +75,26 @@ public class ChatStreamService {
     @Value("${llm.timeout-seconds:300}")
     private int llmTimeoutSeconds;
 
+    public ChatStreamService(ChatClient chatClient,
+                             RagService ragService,
+                             ChatHistoryAssembler historyAssembler,
+                             ChatSessionMapper chatSessionMapper,
+                             ChatMessageMapper chatMessageMapper,
+                             AttractionSearchTool attractionSearchTool,
+                             WeatherTool weatherTool,
+                             SaveTripPlanTool saveTripPlanTool,
+                             @Qualifier("chatExecutor") ThreadPoolTaskExecutor chatExecutor) {
+        this.chatClient = chatClient;
+        this.ragService = ragService;
+        this.historyAssembler = historyAssembler;
+        this.chatSessionMapper = chatSessionMapper;
+        this.chatMessageMapper = chatMessageMapper;
+        this.attractionSearchTool = attractionSearchTool;
+        this.weatherTool = weatherTool;
+        this.saveTripPlanTool = saveTripPlanTool;
+        this.chatExecutor = chatExecutor;
+    }
+
     public long getTimeoutMillis() {
         return llmTimeoutSeconds * 1000L;
     }
@@ -77,6 +102,7 @@ public class ChatStreamService {
     @Async("chatExecutor")
     public void streamChat(String sessionId, String userMessage, SseEmitter emitter) {
         try {
+            log.info("[chat] stream start sessionId={} thread={}", sessionId, Thread.currentThread().getName());
             ensureSession(sessionId);
             saveMessage(sessionId, "user", userMessage, null, null, null);
 
@@ -98,6 +124,8 @@ public class ChatStreamService {
                     .toolCallbacks(toolCallbacks)
                     .stream()
                     .chatResponse()
+                    // 下游 SSE 回调统一切换到 chatExecutor，避免落入 Reactor 公共线程
+                    .publishOn(Schedulers.fromExecutor(chatExecutor))
                     .subscribe(
                             chunk -> {
                                 String delta = extractText(chunk);
@@ -124,6 +152,7 @@ public class ChatStreamService {
                                     }
                                     emitter.send(SseEmitter.event().data(objectMapper.writeValueAsString(StreamDoneVO.of())));
                                     emitter.complete();
+                                    log.info("[chat] stream completed sessionId={} thread={}", sessionId, Thread.currentThread().getName());
                                 } catch (Exception e) {
                                     log.error("[chat] finalize failed, sessionId={}", sessionId, e);
                                     sendError(emitter, e.getMessage());
@@ -363,11 +392,29 @@ public class ChatStreamService {
             if (toolNoticeSent.compareAndSet(false, true)) {
                 sendChunk(emitter, "\n\n[工具调用中...]\n\n");
             }
-            String result = invocation.get();
+            String result = runOnChatExecutor(invocation);
             String id = "call-" + UUID.randomUUID().toString().substring(0, 12);
             records.add(new ToolExecutionRecord(id, name, toolInput == null ? "" : toolInput, result == null ? "" : result));
             sendChunk(emitter, "\n\n> [工具执行] " + name + ": " + truncate(result, 200) + "\n\n");
             return result;
+        }
+
+        private String runOnChatExecutor(Supplier<String> invocation) {
+            try {
+                if (Thread.currentThread().getName().startsWith("chat-")) {
+                    return invocation.get();
+                }
+                Future<String> future = chatExecutor.submit(invocation::get);
+                return future.get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("工具执行被中断", e);
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof RuntimeException re) throw re;
+                if (cause instanceof Error err) throw err;
+                throw new IllegalStateException("工具执行失败: " + (cause == null ? e.getMessage() : cause.getMessage()), cause);
+            }
         }
     }
 }
