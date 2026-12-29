@@ -1,6 +1,8 @@
 # AI 旅游助手 v3 开发文档
 
 > v2 → Spring AI 迁移：框架化改造 + 混合 RAG + 缓存 + 异步化
+>
+> **文档定位（面试准备用）**：本文档记录迁移方案设计与实测落地之间的差异，面试讲解时按“设计取舍 → 实测纠偏”叙述；正文中的旧配置/旧方案描述与实测不一致处，以文末“实施纠偏与实测说明”为准。
 
 ---
 
@@ -47,13 +49,13 @@ travel-java-server/src/main/java/org/example/traveljavaserver/
 │   ├── TravelService.java        # 核心改动面：recommend() + doChat()
 │   └── RagService.java           # 改造为混合检索
 ├── tool/
-│   ├── Tool.java                 # 退役（保留源码）
-│   ├── ToolRegistry.java         # 退役（保留源码）
+│   ├── Tool.java                 # 已删除（可从 v2-final 标签查看）
+│   ├── ToolRegistry.java         # 已删除（可从 v2-final 标签查看）
 │   ├── AttractionSearchTool.java # 改为 @Tool 注解
 │   ├── WeatherTool.java          # 改为 @Tool 注解
 │   └── SaveTripPlanTool.java     # 改为 @Tool 注解
 ├── utils/
-│   └── LLMutils.java             # 退役（保留源码，@Deprecated）
+│   └── LLMutils.java             # 已删除（可从 v2-final 标签查看）
 └── resources/
     ├── application.yml           # 新增 spring.ai.* 配置
     └── db/schema.sql              # attraction_kb 加 embedding 列
@@ -236,10 +238,10 @@ private static final String SYSTEM_PLANNER =
 ### 5.4 退役代码处置
 
 - `TravelService.parseTravelResponse()`、`extractJson()`：从主链路删除
-- `LLMutils.chat()`、`buildRequestBody()`：类整体标记 `@Deprecated`，javadoc 注明"v3 起由 Spring AI ChatClient 替代，保留用于协议层对比与教学"
+- `LLMutils.chat()`、`buildRequestBody()`：随类整体删除（实际落地按负责人决定不保留源码）
 - `LLMutils.escapeJson()`：直接删除（死代码）
 
-保留 `LLMutils` 源码的目的是面试展示：能同时讲清 OpenAI 协议裸调用（请求体结构、SSE 分帧、tool_calls 分片）和框架封装的差异。
+协议层对比改为查看 Git 历史中的 `v2-final` 标签：面试时仍可对照该标签讲清 OpenAI 协议裸调用（请求体结构、SSE 分帧、tool_calls 分片）与框架封装的差异。
 
 ---
 
@@ -288,7 +290,7 @@ public class AttractionSearchTool {
 
 `ToolRegistry` 的"Spring 自动发现所有 Tool Bean"设计在 Spring AI 里是原生能力：`.tools(attractionSearchTool, weatherTool, saveTripPlanTool)` 直接传 Bean 实例，框架完成注册、Schema 生成、参数反序列化（直接映射到方法参数，不再手写 `arguments` 字符串解析）。
 
-`Tool.java` 接口与 `ToolRegistry.java` 保留源码并标记 `@Deprecated`，理由同 5.4。
+`Tool.java` 接口与 `ToolRegistry.java` 已随旧实现一并删除，理由同 5.4；历史实现可在 `v2-final` 标签查看。
 
 ### 6.3 面试话术点
 
@@ -632,8 +634,7 @@ org/example/traveljavaserver/
 │   ├── ChatStreamService.java   # 新增（从 TravelService 拆出）
 │   ├── RagService.java          # 改造（混合检索）
 │   └── EmbeddingWarmUp.java     # 新增
-├── tool/                        # @Tool 改造，Tool/ToolRegistry 标记退役
-└── utils/LLMutils.java         # @Deprecated 保留
+└── tool/                        # @Tool 改造，Tool/ToolRegistry 与旧方法已删除
 ```
 
 ---
@@ -648,5 +649,5 @@ org/example/traveljavaserver/
 4. **Embedding 接口形态**：阿里云百炼工作空间地址只支持 DashScope 原生路径 `/services/embeddings/text-embedding/text-embedding`，OpenAI 兼容的 `/embeddings` 返回 404；实现使用 `DashScopeEmbeddingClient`，模型为 `qwen3.7-text-embedding`，返回 1024 维向量。
 5. **历史消息修复范围**：上文 7.5 只描述转换为 Spring AI 消息类型；实际还需要在每轮工具执行后把 assistant `tool_calls` 与 tool 响应按配对顺序落库，否则下一轮无法重建合法历史。
 6. **范围变更**：Entity 与 Mapper 为支持向量字段做了修改，前端 `request.js` 修复了流式首帧丢失与跨分块解析问题，接口地址支持 `VITE_API_BASE_URL`；并非“全部不动”。
-7. **流式迁移落地**：实际拆出 `ChatStreamService`，使用 `chatExecutor` 线程池并把下游回调与工具执行调度到 `chat-` 线程；旧 `LLMutils`、`ToolRegistry`、`Tool` 保留为 `@Deprecated` 源码，不再位于主链路。
+7. **流式迁移落地**：实际拆出 `ChatStreamService`，使用 `chatExecutor` 线程池并把下游回调与工具执行调度到 `chat-` 线程；旧 `LLMutils`、`ToolRegistry`、`Tool` 与三个工具的旧 `execute` 方法已按负责人决定彻底删除（协议对比改看 `v2-final` 标签），上文“保留源码”的设计说明不再适用。
 8. **验证证据**：实现与验证记录见 `README.md`、`docs/evidence/day1/`、`docs/evidence/day2/` 与 `docs/G2评审结论.md`。

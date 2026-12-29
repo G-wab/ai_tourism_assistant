@@ -4,7 +4,7 @@
 
 > 当前状态（2026-12-29）：核心迁移与前端流式修复已完成并合入 `main`。
 > 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、前端流式读取修复与配置化接口地址。
-> 待办：负责人确认 G2 结论、最终版本标签与展示定稿。
+> 待办：最终版本标签与展示定稿（G2 结论已由负责人接受）。
 > 迁移方案见 [项目开发文档-AI旅游助手v3.md](./项目开发文档-AI旅游助手v3.md)。
 
 ---
@@ -38,7 +38,7 @@ TravelController
 | 持久化 | H2 内存库（启动重建）+ MyBatis-Plus：会话、消息、行程 | `entity/*`、`mapper/*`、`resources/db/` |
 | H5 前端 | 首页 / 行程详情 / 对话 / 我的 四个页面 | `travel-h5-java/src/views/*` |
 
-旧版 `LLMutils`、`Tool`、`ToolRegistry` 已标记 `@Deprecated`，仅保留源码用于协议层对比，主链路不再使用。
+旧版 `LLMutils`、`Tool`、`ToolRegistry` 及相关旧方法已删除，仓库中不再保留手写协议实现；协议细节可通过 Git 历史中的 `v2-final` 标签对比（面试讲解时可对照该标签）。
 
 ---
 
@@ -88,7 +88,7 @@ java -jar target/travel-java-server-0.0.1-SNAPSHOT.jar
 | `EMBEDDING_ENABLED` | `true` | 关闭后跳过预热与向量路，仅用关键词检索 |
 | `EMBEDDING_TIMEOUT_SECONDS` | `30` | 单次 Embedding 请求超时 |
 
-其他配置：`spring.cache.caffeine.spec=maximumSize=500,expireAfterWrite=2h`、`rag.top-k=3`、`chat.max-history=8`、`llm.timeout-seconds=300`。
+其他配置：`spring.cache.caffeine.spec=maximumSize=500,expireAfterWrite=2h`、`rag.top-k=3`、`chat.max-history=8`、`chat.timeout-seconds=300`。
 
 ### 2.3 启动前端
 
@@ -159,9 +159,9 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 | 知识检索 | 整句消息 LIKE 匹配 | 关键词召回 + 百炼向量召回 + RRF 融合 |
 | 行程缓存 | 无 | Caffeine 缓存，同参数二次命中且失败结果不入缓存 |
 | 前端流式读取 | 预读丢首帧、按块切分、地址硬编码 | 行缓冲解析、HTTP 状态校验、完成事件幂等、地址可配置 |
-| 旧实现 | 主链路直接使用 | 主链路已切换；旧类保留 `@Deprecated` 仅作协议对比 |
+| 旧实现 | 主链路直接使用 | 主链路已切换；旧类已删除，协议对比可查看 `v2-final` 标签 |
 
 ## 7. 后续待办
 
-- 项目负责人确认 G2 评审结论并签署；
-- 最终版本标签发布与展示定稿。
+- 最终版本标签发布与展示定稿；
+- G2 评审结论已由项目负责人接受（2026-12-29），剩余仅人工浏览器体验复核与版本标签确认。
