@@ -1,7 +1,7 @@
 import axios from 'axios'
 
-// 后端服务地址（本地联调）
-const BASE_URL = 'http://localhost:3200/api/travel'
+// 后端服务地址：可通过前端环境变量 VITE_API_BASE_URL 覆盖，未设置时使用本地默认地址
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3200/api/travel'
 
 // 创建axios的实例
 const request = axios.create({
@@ -43,13 +43,50 @@ export function get(url, params) {
 }
 
 // 处理流式接口
-
 export async function fetchStream(url, data, onChunk, onComplete, onError) {
-    // 中止的请求控制器
     const controller = new AbortController()
+    let finished = false
+
+    const finishComplete = () => {
+        if (finished) return true
+        finished = true
+        if (onComplete) onComplete()
+        return true
+    }
+
+    const finishError = (message) => {
+        if (finished) return true
+        finished = true
+        if (onError) onError(message)
+        return true
+    }
+
+    const handleLine = (line) => {
+        const trimmed = line.trim()
+        // SSE 注释行或空行直接跳过
+        if (!trimmed || trimmed.startsWith(':')) return false
+        if (!trimmed.startsWith('data:')) return false
+        const jsonStr = trimmed.substring(5).trim()
+        if (!jsonStr) return false
+        try {
+            const jsonData = JSON.parse(jsonStr)
+            if (jsonData.type === 'chunk') {
+                if (onChunk && typeof jsonData.content === 'string') {
+                    onChunk(jsonData.content)
+                }
+            } else if (jsonData.done === true || jsonData.type === 'done') {
+                return finishComplete()
+            } else if (jsonData.error) {
+                return finishError(jsonData.error)
+            }
+        } catch (error) {
+            // 单条异常数据不中断整条流，记录后继续消费后续事件
+            console.warn('流式数据解析异常', error)
+        }
+        return false
+    }
 
     try {
-        // 发起一个请求
         const response = await fetch(`${BASE_URL}/${url}`, {
             method: 'POST',
             headers: {
@@ -59,50 +96,35 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
             signal: controller.signal
         })
 
-        // 获取响应体的可读流读取器
-        const reader = response.body.getReader()
-        console.log(reader)
-        console.log(await reader.read(), 'read')
-        // 将二进制数据解码为字符串
-        const decoder = new TextDecoder()
+        if (!response.ok) {
+            throw new Error(`请求失败：HTTP ${response.status}`)
+        }
+        if (!response.body) {
+            throw new Error('当前浏览器不支持流式响应读取')
+        }
 
-        // 流数据解码
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        // 跨分块缓冲：一次读取可能只包含半行事件，必须等换行后再解析
+        let buffer = ''
+
         while (true) {
-            // done 表示流是否结束
-            // value 表示读取到的二进制数据
             const { done, value } = await reader.read()
             if (done) break
-            const chunk = decoder.decode(value, { stream: true })
-            
-            const lines = chunk.split('\n').filter(line => line.trim())
+            buffer += decoder.decode(value, { stream: true })
 
-            for (const line of lines) {
-                // data: {"type":"chunk","content":"你好"}
-                console.log(line)
-                try {
-                    if (line.startsWith('data:')) {
-                        const jsonStr = line.substring(5)
-                        if (jsonStr) {
-                             const jsonData = JSON.parse(jsonStr)
-                            if (jsonData.type === 'chunk') {
-                                // 返回分片信息
-                                onChunk(jsonData.content)
-                            } else if (jsonData.done) {
-                                // 返回完成信息
-                                onComplete()
-                            } else if (jsonData.error) {
-                                // 返回错误信息
-                                onError(jsonData.error)
-                            }
-                        }
-                    }
-                } catch (error) {
-                    onError('流式数据解析异常')
-                }
+            let newlineIndex
+            while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+                const line = buffer.slice(0, newlineIndex)
+                buffer = buffer.slice(newlineIndex + 1)
+                if (handleLine(line)) return
             }
         }
-        return controller.abort()
+
+        buffer += decoder.decode()
+        if (buffer.trim() && handleLine(buffer)) return
+        if (!finished) finishComplete()
     } catch (error) {
-        onError(error.message)
+        if (!finished) finishError(error && error.message ? error.message : String(error))
     }
 }
