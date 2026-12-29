@@ -3,7 +3,7 @@
 基于大模型的旅游行程规划与多轮对话应用：Spring Boot 4 后端 + Vue 3 / Vant 移动端 H5，支持结构化行程生成、Spring AI 流式对话与框架托管工具循环、Caffeine 缓存、百炼 Embedding 混合检索与 Function Calling 工具调用。
 
 > 当前状态（2026-12-29）：核心迁移与前端流式修复已完成并合入 `main`。
-> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、前端流式读取修复与配置化接口地址。
+> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程。
 > 待办：最终版本标签与展示定稿（G2 结论已由负责人接受）。
 > 迁移方案见 [项目开发文档-AI旅游助手v3.md](./项目开发文档-AI旅游助手v3.md)。
 
@@ -32,13 +32,13 @@ TravelController
 |---|---|---|
 | 接口层 | 5 个 REST/SSE 接口、参数校验（`@Valid`）、统一返回 `Result<T>` | `controller/TravelController.java`、`common/` |
 | 行程生成 | Spring AI Structured Output + Caffeine 缓存 + 落库 `trip_plan` | `service/TravelPlanner.java`、`service/TravelService.java`、`config/SpringAiConfig.java` |
-| 异步与流式对话 | 线程池、SSE 流式输出、框架托管工具循环、工具事件推送与落库 | `config/AsyncConfig.java`、`service/ChatStreamService.java`、`service/ChatHistoryAssembler.java` |
+| 异步与流式对话 | 线程池、SSE 流式输出、框架托管工具循环、工具调用记录落库 | `config/AsyncConfig.java`、`service/ChatStreamService.java`、`service/ChatHistoryAssembler.java` |
 | 混合检索 | 本地关键词 LIKE + 百炼向量余弦 + RRF 融合，启动预热 27 条知识库 | `service/RagService.java`、`service/DashScopeEmbeddingClient.java`、`service/EmbeddingWarmUp.java` |
 | 工具 | `@Tool` 注解工具：景点检索 / 模拟天气 / 保存行程 | `tool/*.java` |
 | 持久化 | H2 内存库（启动重建）+ MyBatis-Plus：会话、消息、行程 | `entity/*`、`mapper/*`、`resources/db/` |
 | H5 前端 | 首页 / 行程详情 / 对话 / 我的 四个页面 | `travel-h5-java/src/views/*` |
 
-旧版 `LLMutils`、`Tool`、`ToolRegistry` 及相关旧方法已删除，仓库中不再保留手写协议实现；协议细节可通过 Git 历史中的 `v2-final` 标签对比（面试讲解时可对照该标签）。
+旧版 `LLMutils`、`Tool`、`ToolRegistry` 及相关旧方法已删除，仓库中不再保留手写协议实现；协议细节可通过 Git 历史中的 v2 基线提交对比（面试讲解时可对照该提交）。
 
 ---
 
@@ -108,7 +108,7 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 |---|---|---|
 | GET | `/api/travel/hello` | 健康检查 |
 | POST | `/api/travel/recommend` | 同步生成结构化行程（Spring AI Structured Output + 缓存 + 落库） |
-| POST | `/api/travel/chat` | SSE 流式对话（`text/event-stream`），事件格式 `chunk` / `done` / `error`，工具事件通过 `chunk` 文本输出 |
+| POST | `/api/travel/chat` | SSE 流式对话（`text/event-stream`），事件格式 `chunk` / `done` / `error`，`chunk` 仅输出模型最终回答文本 |
 | GET | `/api/travel/plans` | 最近 20 条行程（没有按 planId 回看单条行程的接口，已知限制） |
 | GET | `/api/travel/sessions` | 最近 20 个会话 |
 
@@ -118,21 +118,21 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 
 ## 4. 验证结果与踩坑记录
 
-- 自动测试：`mvn clean package` **BUILD SUCCESS**，**24 个用例中 22 通过、2 个在线用例默认跳过**（需环境变量开启）。证据见 [docs/evidence/day1/README.md](./docs/evidence/day1/README.md) 与 [docs/evidence/day2/README.md](./docs/evidence/day2/README.md)。
+- 自动测试：`mvn clean package` **BUILD SUCCESS**，**27 个用例中 25 通过、2 个在线用例默认跳过**（需环境变量开启）。证据见 [docs/evidence/day1/README.md](./docs/evidence/day1/README.md) 与 [docs/evidence/day2/README.md](./docs/evidence/day2/README.md)。
 - 百炼 Embedding：`qwen3.7-text-embedding` 真实调用成功，返回 **1024 维**向量；该 MaaS 地址只支持 DashScope 原生路径 `/services/embeddings/text-embedding/text-embedding`，调用 OpenAI 兼容的 `/embeddings` 返回 404，因此使用自建客户端适配。
 - 混合检索：启动预热 **27/27** 条成功；10 组同义查询对比，关键词路命中 0/10，混合路命中 **10/10**。
 - 流式对话（本地 Ollama，关闭思考模式）：
   - 第 1 轮普通回复：8.04s，SSE 分片正常、`done` 正常；
-  - 第 2 轮工具调用：9.51s，输出工具事件并调用 `search_attractions`，落库顺序为 assistant(tool_calls) → tool → assistant；
+  - 第 2 轮工具调用：9.51s，调用 `search_attractions` 并仅流式输出最终回答，落库顺序为 assistant(tool_calls) → tool → assistant；
   - 第 3 轮历史对话：3.46s，携带工具消息的历史经转换后被模型正常接受。
   - 线程归属：流式开始、工具执行与流式完成日志线程均为 `chat-` 前缀；同轮多工具连续 10 次全部同时执行 `search_attractions` 与 `get_weather`，无解析失败。
   - 带工具历史的下一轮：4.58s，直接根据上文回答美食与天气，未重复调用工具。
   - 检索问答 SSE：`帝都有哪些皇家建筑` 回答命中故宫博物院与天坛公园。
-- 前端联调：`npm run build` 成功；无头浏览器验证首页、详情缺参提示、带参详情生成、对话普通流式与工具卡片均通过；`request.js` 已修复首帧预读丢失与跨分块行解析问题。
+- 前端联调：`npm run build` 成功；无头浏览器验证首页、详情缺参提示、带参详情生成、对话普通流式通过；对话页仅展示最终回答，不展示工具卡片与工具过程文案；`request.js` 已修复首帧预读丢失与跨分块行解析问题。
 - **Spring AI 2.0.1 踩坑**：
   1. `base-url` 必须带 `/v1`，否则 404。
   2. 自动配置的请求级超时默认 60s 且属性未传入；通过 `defaultOptions(timeout/maxRetries)` 与 `OpenAiHttpClientBuilderCustomizer` 修复。
-  3. 流式工具调用需用 `MethodToolCallbackProvider` 生成回调并装饰，以保留原有工具事件文案与落库能力。
+  3. 流式工具调用需用 `MethodToolCallbackProvider` 生成回调并装饰，以记录工具调用与结果用于历史落库，工具过程不推送给前端。
 
 ---
 
@@ -153,13 +153,13 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 |---|---|---|
 | 对话模型调用 | OkHttp 手拼请求体与手写 SSE 解析 | Spring AI `ChatClient` 统一同步与流式调用 |
 | 结构化行程 | 提示词内嵌 JSON 结构 + 正则容错提取 | `ChatClient.entity()` Structured Output 自动生成格式指令与反序列化 |
-| 工具调用 | 自研 `Tool` 接口、`ToolRegistry` 与手写主循环 | `@Tool` 注解 + 框架托管工具循环，回调装饰保留工具事件与落库 |
+| 工具调用 | 自研 `Tool` 接口、`ToolRegistry` 与手写主循环 | `@Tool` 注解 + 框架托管工具循环，回调装饰仅记录工具调用用于落库，不向用户展示工具过程 |
 | 流式线程模型 | 每次请求创建裸线程 | `chatExecutor` 有界线程池，回调与工具执行统一调度到 `chat-` 线程 |
 | 多轮上下文 | 取最早消息截断且丢弃 tool 消息 | 最新窗口 + assistant `tool_calls` 与 tool 成对重建 + Spring AI 消息转换 |
 | 知识检索 | 整句消息 LIKE 匹配 | 关键词召回 + 百炼向量召回 + RRF 融合 |
 | 行程缓存 | 无 | Caffeine 缓存，同参数二次命中且失败结果不入缓存 |
 | 前端流式读取 | 预读丢首帧、按块切分、地址硬编码 | 行缓冲解析、HTTP 状态校验、完成事件幂等、地址可配置 |
-| 旧实现 | 主链路直接使用 | 主链路已切换；旧类已删除，协议对比可查看 `v2-final` 标签 |
+| 旧实现 | 主链路直接使用 | 主链路已切换；旧类已删除，协议对比可查看 Git 历史中的 v2 基线提交 |
 
 ## 7. 后续待办
 

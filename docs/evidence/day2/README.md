@@ -34,3 +34,10 @@
 `cd travel-java-server && mvn clean package`
 
 结果：**Tests run: 24, Failures: 0, Errors: 0, Skipped: 2**（两个在线测试默认跳过，分别通过 `EMBEDDING_LIVE_TEST`、`RAG_EVAL_LIVE` 开启）。
+
+## 界面问题复验（2026-12-29 晚）
+
+- 行程生成：`TravelPlanner` 增加完整性校验；实测杭州 1 天 800 元返回有效行程（96.2s），同参数二次调用 11ms 命中缓存且仅落库 1 条；见 `fix-recommend-hangzhou.json`、`fix-recommend-second.json`。
+- 对话输出：工具实际执行时 SSE 不再包含“工具调用中 / 工具执行 / 工具名”，最终回答为直接结论；见 `fix-chat-tool-explicit.txt`、`fix-chat-ui-check.txt`。
+- 首页选择城市：弹层改为可滚动网格列表，无头浏览器验证 `scrollHeight=494 > clientHeight=304`、`overflow-y=auto`、可滚动并成功从首页跳转到杭州 1 天 800 元详情页；见 `fix-frontend-check.txt`。
+- 原 `v2-final` 标签已按要求从本地与远端删除，仓库当前无标签。

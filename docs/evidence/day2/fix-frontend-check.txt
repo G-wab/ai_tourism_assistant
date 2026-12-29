@@ -1,0 +1,5 @@
+picker_metrics= {"scrollHeight":494,"clientHeight":304,"overflowY":"auto","options":38,"scrollTop":180}
+after_choose= {"city":"杭州","listDisplay":"grid","popupHidden":true}
+detail_url= http://127.0.0.1:5173/detail?city=%E6%9D%AD%E5%B7%9E&budget=800&days=1
+detail_ok= true has_budget= true has_spot= true has_error= false
+detail_text= 返回 | 杭州行程规划 | 杭州 · 1天行程 | 预算：¥800 | 第1天 | 预算明细 | 住宿 | ¥100 | 餐饮 | ¥200 | 交通 | ¥50 | 门票 | ¥100 | 其他 | ¥50 | 总计 | ¥800 | 温馨提示 | 杭州天气多变，建议携带雨具。 | 西湖景区较大，建议提前规划好游览路线。 | 杭州美食丰富，推荐尝试东坡肉、西湖醋鱼等当地特色菜肴。 | 注意事项 | 门票价格可能因季节或活动有所变动，建议提前确认。 | 公共交通在杭州较为便利，但高峰时段可能会拥挤。 | 咨询 AI 助手
