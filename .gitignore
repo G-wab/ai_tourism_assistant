@@ -33,3 +33,4 @@ test-out/
 # ---- secrets ----
 .env
 .env.*
+!.env.example

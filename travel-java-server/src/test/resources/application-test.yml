@@ -7,6 +7,5 @@ spring:
         options:
           model: qwen3:8b
           temperature: 0
-      embedding:
-        options:
-          model: test-embedding
+embedding:
+  enabled: false
