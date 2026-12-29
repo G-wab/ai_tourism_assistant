@@ -4,15 +4,6 @@
             <van-nav-bar title="AI 旅游助手" left-arrow left-text="返回" fixed @click-left="onBack" />
         </div>
 
-        <!-- 工具调用卡片：仅在 AI 调用工具后展示 -->
-        <van-card
-            v-if="lastToolCall"
-            class="tool-card"
-            :title="'调用工具：' + lastToolCall.name"
-            :desc="lastToolCall.result"
-            :thumb="toolIcon(lastToolCall.name)"
-        />
-
         <div class="chat-container" ref="chatContainer">
             <div v-if="messages.length === 0" class="chat-empty">
                 <van-empty description="开始和 AI 助手对话吧！" />
@@ -94,7 +85,6 @@ const inputMessage = ref('')
 const isStreaming = ref(false)
 const sessions = ref([])
 const showHistory = ref(false)
-const lastToolCall = ref(null)  // 最近一次工具调用
 
 const quickQuestions = ref([
     '北京有哪些必去的景点？',
@@ -103,13 +93,6 @@ const quickQuestions = ref([
     '帮我查询北京天气',
     '请把这份行程保存下来'
 ])
-
-const toolIcon = (name) => {
-    if (name === 'search_attractions') return '📍'
-    if (name === 'get_weather') return '🌤️'
-    if (name === 'save_trip_plan') return '💾'
-    return '🛠'
-}
 
 const formatTime = (iso) => {
     if (!iso) return ''
@@ -125,7 +108,6 @@ const newSession = () => {
     sessionId.value = 's-' + Date.now()
     localStorage.setItem('sessionId', sessionId.value)
     messages.value = []
-    lastToolCall.value = null
     showToast('已开启新会话')
 }
 
@@ -135,7 +117,6 @@ const switchSession = async (sid) => {
     showHistory.value = false
     // 简化：切换会话时只清空本地展示
     messages.value = []
-    lastToolCall.value = null
     showToast('已切换会话')
 }
 
@@ -174,16 +155,8 @@ const fetchAIResponse = (userMsg) => {
     let fullResponse = ''
     fetchStream('chat', { message: userMsg, sessionId: sessionId.value },
         (chunk) => {
-            // 工具调用提示（后端会用特殊格式输出）
-            if (chunk.startsWith('\n\n> [工具执行]')) {
-                const match = chunk.match(/\[工具执行\] (\w+): ([\s\S]+)/)
-                if (match) {
-                    lastToolCall.value = { name: match[1], result: match[2].trim() }
-                }
-                fullResponse += chunk
-            } else {
-                fullResponse += chunk
-            }
+            // 仅渲染模型最终回答；工具调用细节由后端记录，不再展示在前端
+            fullResponse += chunk
             const last = messages.value[messages.value.length - 1]
             if (last && last.role === 'ai') last.content = fullResponse
             scrollToBottom()
@@ -210,8 +183,6 @@ onMounted(() => {
 .page-header { height: 46px; }
 .chat-page { display: flex; flex-direction: column; height: 100vh; padding-bottom: 0 !important; }
 .chat-container { height: 580px; overflow-y: auto; padding: 16px; padding-bottom: 110px; }
-
-.tool-card { margin: 8px 16px; }
 
 .chat-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
 .quick-questions { margin-top: 32px; text-align: center; }

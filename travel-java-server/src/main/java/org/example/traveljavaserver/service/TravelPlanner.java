@@ -20,7 +20,8 @@ public class TravelPlanner {
 
     static final String SYSTEM_PLANNER =
             "你是一个专业的旅游规划师。根据用户提供的城市、预算、天数生成详细行程，" +
-                    "包含每天上午/下午/晚上的安排、景点介绍、交通建议和预算分配。";
+                    "包含每天上午/下午/晚上的安排、景点介绍、交通建议和预算分配。" +
+                    "必须返回完整字段，不得省略每日安排或返回空对象。";
 
     private final ChatClient chatClient;
 
@@ -30,8 +31,33 @@ public class TravelPlanner {
                 .user(buildUserPrompt(city, budget, days))
                 .call()
                 .entity(TravelRecommendVO.class);
+        return normalizeAndValidate(city, days, budget, result);
+    }
+
+    /**
+     * 校验并补全结构化输出。模型偶发只返回 {"success": true} 或空行程，
+     * 这类结果必须抛出异常，不能进入缓存或落库，否则页面会显示空白行程。
+     */
+    TravelRecommendVO normalizeAndValidate(String city, Integer days, Double budget, TravelRecommendVO result) {
         if (result == null) {
             throw new IllegalStateException("结构化输出解析结果为空");
+        }
+        if (result.getDailyItinerary() == null || result.getDailyItinerary().isEmpty()) {
+            throw new IllegalStateException("行程生成结果不完整，请重试");
+        }
+        boolean hasSchedule = result.getDailyItinerary().stream()
+                .anyMatch(d -> d != null && d.getMorning() != null && d.getAfternoon() != null && d.getEvening() != null);
+        if (!hasSchedule) {
+            throw new IllegalStateException("行程生成结果缺少每日安排，请重试");
+        }
+        if (result.getCity() == null || result.getCity().isBlank()) {
+            result.setCity(city);
+        }
+        if (result.getDays() == null) {
+            result.setDays(days);
+        }
+        if (result.getTotalBudget() == null) {
+            result.setTotalBudget(budget);
         }
         if (result.getSuccess() == null) {
             result.setSuccess(true);
@@ -45,9 +71,9 @@ public class TravelPlanner {
                 "- 预算：" + budget + "元\n" +
                 "- 旅行天数：" + days + "天\n\n" +
                 "要求：\n" +
-                "1. 每天包含上午、下午、晚上的行程安排，并给出景点介绍与交通建议；\n" +
-                "2. 给出住宿、餐饮、交通、门票、其他五项预算分配；\n" +
-                "3. 给出温馨提示与注意事项；\n" +
-                "4. 天数必须与要求一致。";
+                "1. 必须输出完整内容，city、days、totalBudget、dailyItinerary 均不能为空；\n" +
+                "2. dailyItinerary 的条目数必须等于旅行天数，每天必须包含 morning、afternoon、evening，且每个时段包含 spot、duration、ticket、transportation、description；\n" +
+                "3. 给出住宿、餐饮、交通、门票、其他五项预算分配，均为数字；\n" +
+                "4. 给出温馨提示与注意事项，内容必须与目的地和行程相关。";
     }
 }

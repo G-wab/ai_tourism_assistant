@@ -75,12 +75,24 @@
             v-model:show="showCityPicker"
             position="bottom"
         >
-            <van-picker
-                title="选择目的地"
-                :columns="cityColumns"
-                @confirm="handleCityConfirm"
-                @cancel="showCityPicker = false"
-            />
+            <div class="city-picker-panel">
+                <div class="city-picker-header">
+                    <span class="city-picker-action" @click="showCityPicker = false">取消</span>
+                    <span class="city-picker-title">选择目的地</span>
+                    <span class="city-picker-action" @click="showCityPicker = false">关闭</span>
+                </div>
+                <div class="city-list">
+                    <div
+                        v-for="city in allCities"
+                        :key="city"
+                        class="city-option"
+                        :class="{ active: formData.city === city }"
+                        @click="chooseCity(city)"
+                    >
+                        {{ city }}
+                    </div>
+                </div>
+            </div>
         </van-popup>
     </div>
 </template>
@@ -106,17 +118,13 @@ const allCities = [
   '南京', '武汉', '苏州', '长沙', '天津', '郑州', '济南', '青岛',
   '大连', '沈阳', '哈尔滨', '长春', '福州', '厦门', '南昌', '合肥',
   '昆明', '贵阳', '南宁', '桂林', '海口', '三亚', '丽江', '大理',
-  '西安', '兰州', '乌鲁木齐', '拉萨', '呼和浩特', '太原', '石家庄'
+  '兰州', '乌鲁木齐', '拉萨', '呼和浩特', '太原', '石家庄'
 ]
 
 const popularCities = ['北京', '上海', '广州', '深圳', '成都', '杭州', '西安', '重庆']
 
-const cityColumns = allCities.map(city => ({ text: city, value: city }))
-
-// 处理城市选择确认确认
-const handleCityConfirm = ({ selectedOptions }) => {
-  console.log(selectedOptions[0].value)
-  formData.city = selectedOptions[0].value
+const chooseCity = (city) => {
+  formData.city = city
   showCityPicker.value = false
 }
 
@@ -187,4 +195,52 @@ const selectedCity = (city) => {
         background: #1989fa;
         color: #fff;
     }
+
+.city-picker-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: 70vh;
+}
+.city-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid #f2f3f5;
+    flex-shrink: 0;
+}
+.city-picker-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #323233;
+}
+.city-picker-action {
+    font-size: 14px;
+    color: #1989fa;
+    cursor: pointer;
+    min-width: 32px;
+}
+.city-list {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 12px 16px 20px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    max-height: 56vh;
+}
+.city-option {
+    padding: 10px 4px;
+    text-align: center;
+    font-size: 14px;
+    color: #323233;
+    background: #f7f8fa;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+}
+.city-option.active {
+    background: #1989fa;
+    color: #fff;
+}
 </style>

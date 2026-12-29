@@ -32,7 +32,7 @@ spring:
       chat:
         options:
           model: ${AI_MODEL:qwen3:8b}
-          temperature: 0.7
+          temperature: 0.2
           # 实测 Spring AI 2.0.1：请求级超时取 chat.options.timeout/max-retries（默认 60s/3 次），
           # 仅设置 spring.ai.openai.timeout 会被请求默认值覆盖
           timeout: ${AI_TIMEOUT:300s}

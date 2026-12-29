@@ -111,11 +111,12 @@ const fetchTripData = async () => {
             budget: formData.budget,
             days: formData.days
         })
-        // 修复：successs -> success
-        if (res && res.success !== false) {
+        // 后端已校验空行程；前端再做一层兜底，避免历史缓存或异常结果渲染空白页
+        const hasItinerary = res && Array.isArray(res.dailyItinerary) && res.dailyItinerary.length > 0
+        if (res && res.success !== false && hasItinerary) {
             tripData.value = res
         } else {
-            errorMsg.value = (res && res.error) || '生成失败，请稍后重试'
+            errorMsg.value = (res && res.error) || '未生成有效行程内容，请重试'
         }
     } catch (e) {
         errorMsg.value = '网络异常：' + (e.message || e)

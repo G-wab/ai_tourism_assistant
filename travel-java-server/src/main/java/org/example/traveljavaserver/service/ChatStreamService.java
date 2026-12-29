@@ -113,8 +113,7 @@ public class ChatStreamService {
             messages.addAll(toSpringAiMessages(history));
 
             List<ToolExecutionRecord> toolRecords = Collections.synchronizedList(new ArrayList<>());
-            AtomicBoolean firstToolNotice = new AtomicBoolean(false);
-            List<ToolCallback> toolCallbacks = wrapToolCallbacks(emitter, toolRecords, firstToolNotice);
+            List<ToolCallback> toolCallbacks = wrapToolCallbacks(toolRecords);
 
             StringBuilder answer = new StringBuilder();
             AtomicBoolean terminal = new AtomicBoolean(false);
@@ -166,16 +165,14 @@ public class ChatStreamService {
         }
     }
 
-    private List<ToolCallback> wrapToolCallbacks(SseEmitter emitter,
-                                                 List<ToolExecutionRecord> records,
-                                                 AtomicBoolean firstToolNotice) {
+    private List<ToolCallback> wrapToolCallbacks(List<ToolExecutionRecord> records) {
         ToolCallback[] callbacks = MethodToolCallbackProvider.builder()
                 .toolObjects(attractionSearchTool, weatherTool, saveTripPlanTool)
                 .build()
                 .getToolCallbacks();
         List<ToolCallback> wrapped = new ArrayList<>(callbacks.length);
         for (ToolCallback callback : callbacks) {
-            wrapped.add(new RecordingToolCallback(callback, emitter, records, firstToolNotice));
+            wrapped.add(new RecordingToolCallback(callback, records));
         }
         return wrapped;
     }
@@ -343,29 +340,23 @@ public class ChatStreamService {
         return "你是一个友好的 AI 旅游助手，可以帮用户规划旅行、查询景点信息、保存行程。\n" +
                 "当用户问及具体景点时，可以调用 search_attractions 工具检索知识库；\n" +
                 "当用户问天气时，可以调用 get_weather 工具；\n" +
-                "当用户明确表示要保存行程时，可以调用 save_trip_plan 工具。\n\n" +
+                "当用户明确表示要保存行程时，可以调用 save_trip_plan 工具。\n" +
+                "回答要求：直接、简洁、紧扣用户问题；只在回答中给出最终结论，禁止输出工具名称、调用过程、原始 JSON 或无关内容。\n\n" +
                 "以下是检索到的相关知识（如有）：\n" + ragContext;
-    }
-
-    private String truncate(String s, int n) {
-        if (s == null) return "";
-        return s.length() > n ? s.substring(0, n) + "..." : s;
     }
 
     private record ToolExecutionRecord(String id, String name, String arguments, String result) {
     }
 
     /**
-     * 工具回调装饰器：转发真实调用给框架生成的 ToolCallback，同时向 SSE 发送工具事件并记录结果，
-     * 供本轮结束后写入 chat_message。
+     * 工具回调装饰器：转发真实调用给框架生成的 ToolCallback 并记录结果，
+     * 供本轮结束后写入 chat_message；工具过程不推送给前端，避免污染最终回答。
      */
     @RequiredArgsConstructor
     private final class RecordingToolCallback implements ToolCallback {
 
         private final ToolCallback delegate;
-        private final SseEmitter emitter;
         private final List<ToolExecutionRecord> records;
-        private final AtomicBoolean toolNoticeSent;
 
         @Override
         public ToolDefinition getToolDefinition() {
@@ -389,13 +380,9 @@ public class ChatStreamService {
 
         private String execute(String toolInput, Supplier<String> invocation) {
             String name = delegate.getToolDefinition().name();
-            if (toolNoticeSent.compareAndSet(false, true)) {
-                sendChunk(emitter, "\n\n[工具调用中...]\n\n");
-            }
             String result = runOnChatExecutor(invocation);
             String id = "call-" + UUID.randomUUID().toString().substring(0, 12);
             records.add(new ToolExecutionRecord(id, name, toolInput == null ? "" : toolInput, result == null ? "" : result));
-            sendChunk(emitter, "\n\n> [工具执行] " + name + ": " + truncate(result, 200) + "\n\n");
             return result;
         }
 
