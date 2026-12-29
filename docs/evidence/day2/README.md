@@ -26,14 +26,14 @@
 ## 4. 前端构建与页面联调
 
 - `npm run build` 成功；预览服务启动于 `http://127.0.0.1:5173`。
-- 无头浏览器检查：首页渲染、详情缺参提示、带参详情生成、对话普通流式与工具卡片均通过；见 `frontend-pages.txt`、`frontend-detail-result.txt`、`frontend-chat-ui.txt`。
+- 无头浏览器检查：首页渲染、详情缺参提示、带参详情生成、对话普通流式通过；工具卡片为当时版本记录，后续按负责人要求已移除（见 `fix-chat-ui-check.txt` 与本文件“界面问题复验”）；见 `frontend-pages.txt`、`frontend-detail-result.txt`、`frontend-chat-ui.txt`。
 - 修复内容：删除预读首帧；增加跨分块行缓冲；校验 HTTP 状态；完成事件去重；接口地址支持 `VITE_API_BASE_URL`。
 
 ## 5. 自动测试
 
 `cd travel-java-server && mvn clean package`
 
-结果：**Tests run: 24, Failures: 0, Errors: 0, Skipped: 2**（两个在线测试默认跳过，分别通过 `EMBEDDING_LIVE_TEST`、`RAG_EVAL_LIVE` 开启）。
+结果：**Tests run: 24, Failures: 0, Errors: 0, Skipped: 2**（当时记录；新增 `TravelPlannerTest` 3 项后当前为 **27 个用例、25 通过、2 个在线用例默认跳过**，见 `docs/回归记录.md`）。
 
 ## 界面问题复验（2026-12-29 晚）
 

@@ -2,6 +2,7 @@
 
 > v2 → Spring AI 迁移：框架化改造 + 混合 RAG + 缓存 + 异步化
 >
+> **状态：已实施（2026-12-29）。**
 > **文档定位（面试准备用）**：本文档记录迁移方案设计与实测落地之间的差异，面试讲解时按“设计取舍 → 实测纠偏”叙述；正文中的旧配置/旧方案描述与实测不一致处，以文末“实施纠偏与实测说明”为准。
 
 ---
@@ -10,7 +11,7 @@
 
 ### 1.1 一句话目标
 
-v3 是把 v2 中手写的 LLM 调用层（`LLMutils` 的 OkHttp 拼接）替换为 Spring AI 2.0 框架，同时修复 v2 的四个已知实现缺陷，并新增缓存、异步、混合 RAG 三项能力。v3 不是重写：Controller、DTO、VO、Entity、Mapper、前端全部不动，改动集中在调用层与 Service 编排层。
+v3 是把 v2 中手写的 LLM 调用层（`LLMutils` 的 OkHttp 拼接）替换为 Spring AI 2.0 框架，同时修复 v2 的四个已知实现缺陷，并新增缓存、异步、混合 RAG 三项能力。v3 不是重写：Controller、DTO、VO 与 5 个接口契约保持不变；实际改动集中在调用层与 Service 编排层，并按落地需要调整了 Entity/Mapper（`AttractionKb` 增加 `embedding` 字段）、建表脚本与前端（流式读取、城市选择器、对话展示），详见文末“实施纠偏与实测说明”。
 
 ### 1.2 变更总表
 
@@ -332,66 +333,45 @@ public class AsyncConfig {
 }
 ```
 
-### 7.2 chat() 改造
+### 7.2 chat() 改造（最终落地：ChatStreamService）
+
+Controller 仍返回 `SseEmitter`；`TravelService.chat()` 只做入口委托，实际流式编排在 `ChatStreamService`：
 
 ```java
-// TravelService.java（改造后核心）
-
+// TravelService.java（最终实现）
 public SseEmitter chat(String sessionId, String userMessage) {
-    SseEmitter emitter = new SseEmitter(180_000L);
-    selfProxy.doChatAsync(sessionId, userMessage, emitter);   // 见 7.3 自注入说明
-    return emitter;
+    return chatStreamService.chat(sessionId, userMessage); // 委托流式服务
+    // ChatStreamService 内部调用 @Async("chatExecutor") streamChat(...)
 }
 
+// ChatStreamService.java（核心步骤，节选）
 @Async("chatExecutor")
-public void doChatAsync(String sessionId, String userMessage, SseEmitter emitter) {
-    try {
-        ensureSession(sessionId);
-        saveMessage(sessionId, "user", userMessage, null, null, null);
+public void streamChat(String sessionId, String userMessage, SseEmitter emitter) {
+    ensureSession(sessionId);
+    saveMessage(sessionId, "user", userMessage, null, null, null);
 
-        // 1) 历史上下文：转为 Spring AI Message 类型
-        List<Message> history = loadHistoryMessages(sessionId);   // 返回 List<Message>
+    List<Map<String, Object>> history = loadHistoryMessages(sessionId); // 最新窗口 + tool 配对
+    String ragContext = ragService.buildContext(userMessage);
+    List<Message> messages = new ArrayList<>();
+    messages.add(new SystemMessage(buildSystemPrompt(ragContext)));
+    messages.addAll(toSpringAiMessages(history));
 
-        // 2) 混合 RAG 上下文注入 system
-        String ragContext = ragService.buildContext(userMessage);
-        SystemMessage system = new SystemMessage(buildSystemPrompt(ragContext));
-
-        // 3) 组装 prompt 并交给框架：流式 + 工具循环全部托管
-        Prompt prompt = new Prompt(
-                new ArrayList<>(List.of(system)) {{ addAll(history); }},
-                OpenAiChatOptions.builder()
-                        .toolCallbacks(...)   // 或通过 .tools() 传 Bean，见 7.4
-                        .build());
-
-        StringBuilder answer = new StringBuilder();
-        chatClient.prompt(prompt)
-                .tools(attractionSearchTool, weatherTool, saveTripPlanTool)
-                .stream()
-                .chatResponse()
-                .subscribe(
-                        chunk -> {
-                            String delta = chunk.getResult().getOutput().getText();
-                            if (delta != null && !delta.isEmpty()) {
-                                answer.append(delta);
-                                sendChunk(emitter, delta);
-                            }
-                            // 工具调用阶段 getText() 为 null，框架执行工具后会继续推送
-                        },
-                        err -> {
-                            log.error("[chat] sessionId={}", sessionId, err);
-                            sendError(emitter, err.getMessage());
-                        },
-                        () -> {
-                            saveMessage(sessionId, "assistant", answer.toString(),
-                                    null, null, null);
-                            sendDone(emitter);
-                        });
-
-    } catch (Exception e) {
-        sendError(emitter, e.getMessage());
-    }
+    // 工具回调装饰器只记录调用/结果用于落库，不向前端推送工具过程
+    List<ToolCallback> toolCallbacks = wrapToolCallbacks(toolRecords);
+    chatClient.prompt()
+            .messages(messages)
+            .toolCallbacks(toolCallbacks)
+            .stream()
+            .chatResponse()
+            .publishOn(Schedulers.fromExecutor(chatExecutor)) // 回调与工具执行回到 chat- 线程
+            .subscribe(
+                    chunk -> { /* 追加 answer 并 sendChunk(emitter, delta) */ },
+                    err  -> { /* sendError + completeWithError */ },
+                    ()   -> { /* persistToolRecords -> save assistant -> done -> complete */ });
 }
 ```
+
+> 说明：上图为最终实现的简化代码；完整代码见 `service/ChatStreamService.java`。最终实现未采用“在 `TravelService` 内用 `selfProxy` 自调用”的临时方案，而是拆出独立 `ChatStreamService`。
 
 ### 7.3 自注入陷阱
 
@@ -400,7 +380,7 @@ public void doChatAsync(String sessionId, String userMessage, SseEmitter emitter
 1. 自注入：`@Autowired private TravelService selfProxy;`（构造器注入会循环依赖，用字段注入或 `@Lazy`）
 2. 把 `doChatAsync` 拆到独立的 `ChatStreamService`，`TravelService` 注入它
 
-推荐解法 2，职责更清晰：`TravelService` 管会话与持久化，`ChatStreamService` 管流式编排。
+最终采用了**解法 2**（`ChatStreamService` 独立成类），`TravelService` 只保留会话查询与入口转发；这也是实际代码采用的方案。
 
 ### 7.4 工具循环托管说明
 
@@ -408,23 +388,16 @@ v2 的 `while (round < maxToolRounds)` 手工循环、`tryParseToolCalls()` 分�
 
 - 流式响应中的 tool_calls 分片由框架按 OpenAI 协议的 `index` 字段合并（修复 v2 最大隐患）
 - 工具执行、`tool` 角色消息回填、二次调用 LLM，全部框架内完成
-- `chat.max-tool-rounds` 配置仅剩 legacy 路径引用；框架路径如需限制轮数，通过 options 的 tool 执行配置控制
+- `chat.max-tool-rounds` 配置已随旧链路一起删除；框架路径如需限制轮数，通过 options 的 tool 执行配置控制
 
 ### 7.5 历史消息类型修复
 
-v2 的 `loadHistoryMessages()` 返回 `List<Map<String,Object>>` 且丢弃 tool 消息。v3 返回 Spring AI 的 `Message` 类型体系，并补上 tool 消息：
+v2 的 `loadHistoryMessages()` 返回 `List<Map<String,Object>>` 且丢弃 tool 消息。v3 分两步完成：
 
-```java
-private List<Message> loadHistoryMessages(String sessionId) {
-    // 查询逻辑不变（LambdaQueryWrapper + LIMIT），构造消息时按 role 分发：
-    //   "user"      -> new UserMessage(content)
-    //   "assistant" -> new AssistantMessage(content)
-    //   "tool"      -> ToolResponseMessage(toolCallId, toolName, content)
-    // 不再过滤 tool 消息，maxHistory 语义从"8 条消息"调整为"8 条 user/assistant + 其间 tool"
-}
-```
+1. `loadHistoryMessages()` 改为按 `created_at DESC, id DESC` 取最近窗口再反转，交给 `ChatHistoryAssembler.assemble()`：保留最新有效窗口，assistant `tool_calls` 与 tool 响应成对保留，过滤孤立/不完整工具消息，输出仍为通用 `Map` 列表（便于单测）。
+2. `ChatStreamService.toSpringAiMessages()` 再将通用消息转换为 Spring AI 类型：`user` → `UserMessage`，`assistant` → `AssistantMessage`（含 toolCalls 时用 builder 重建），`tool` → `ToolResponseMessage`。
 
-这样上一轮的工具结果能进入下一轮上下文，LLM 不会重复调用同一工具要相同信息。
+同时每轮工具执行后先落库 assistant(tool_calls)，再落库对应 tool 记录，最后保存最终 assistant 回答；这样上一轮工具结果能进入下一轮上下文，LLM 不会重复调用同一工具获取相同信息。
 
 ---
 

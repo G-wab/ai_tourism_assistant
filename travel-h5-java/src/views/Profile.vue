@@ -41,16 +41,16 @@
       <h3 class="menu-title">关于</h3>
       <van-cell-group>
         <van-cell title="关于我们" is-link @click="aboutDialogVisible = true" />
-        <van-cell title="版本信息" value="v2.0.0" />
+        <van-cell title="版本信息" value="v3.0" />
       </van-cell-group>
     </div>
 
     <van-dialog v-model:show="aboutDialogVisible" title="关于我们" show-cancel-button>
       <div class="about-content">
-        <p><strong>智能旅游助手 v2.0</strong></p>
+        <p><strong>智能旅游助手 v3.0</strong></p>
         <p class="mt-2">基于大模型 + RAG + Function Calling 的全栈 AI 应用</p>
-        <p class="mt-2">Spring Boot 4 · Vue 3 · Vant · MyBatis-Plus · OkHttp SSE</p>
-        <p class="mt-4 text-center">© 2024 智能旅游助手</p>
+        <p class="mt-2">Spring Boot 4 · Spring AI 2.0 · Vue 3 · Vant · MyBatis-Plus</p>
+        <p class="mt-4 text-center">© 2026 智能旅游助手</p>
       </div>
     </van-dialog>
   </div>

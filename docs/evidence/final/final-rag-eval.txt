@@ -1,0 +1,14 @@
+RAG_WARMUP_OK embedded=27 model=qwen3.7-text-embedding
+RAG_EVAL query=帝都有哪些皇家建筑 | keyword=[] hit=false | hybrid=[故宫博物院, 天坛公园, 颐和园] hit=true
+RAG_EVAL query=上海有哪些好吃的 | keyword=[] hit=false | hybrid=[小笼包, 生煎馒头, 南京路步行街] hit=true
+RAG_EVAL query=成都适合看熊猫的地方 | keyword=[] hit=false | hybrid=[大熊猫繁育研究基地, 都江堰, 锦里] hit=true
+RAG_EVAL query=西安有什么历史古迹 | keyword=[] hit=false | hybrid=[大雁塔, 兵马俑, 回民街] hit=true
+RAG_EVAL query=杭州适合散步看湖的地方 | keyword=[] hit=false | hybrid=[西湖, 宋城, 灵隐寺] hit=true
+RAG_EVAL query=北京老字号烤鸭哪家好 | keyword=[] hit=false | hybrid=[全聚德烤鸭, 南锣鼓巷, 炸酱面] hit=true
+RAG_EVAL query=上海看夜景的好去处 | keyword=[] hit=false | hybrid=[外滩, 东方明珠, 南京路步行街] hit=true
+RAG_EVAL query=成都吃火锅推荐 | keyword=[] hit=false | hybrid=[火锅, 钟水饺, 锦里] hit=true
+RAG_EVAL query=西安小吃街哪家强 | keyword=[] hit=false | hybrid=[回民街, 肉夹馍, 兵马俑] hit=true
+RAG_EVAL query=杭州求姻缘的寺庙 | keyword=[] hit=false | hybrid=[灵隐寺, 宋城, 西湖] hit=true
+RAG_EVAL_SUMMARY keywordHits=0 hybridHits=10 improved=10/10
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.65 s -- in org.example.traveljavaserver.RagEvalLiveTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0

@@ -1,0 +1,69 @@
+--- hello ---
+hello HTTP 200 time=0.008137s
+--- plans before ---
+plans-before HTTP 200
+--- validation days=0 ---
+validation HTTP 200
+--- recommend first ---
+recommend-1 HTTP 200 time=103.821455s
+--- plans after first ---
+plans-after-first HTTP 200
+--- recommend second (cache) ---
+recommend-2 HTTP 200 time=0.012126s
+--- plans after second ---
+plans-after-second HTTP 200
+--- chat basic ---
+chat-basic time=2.733626s
+--- chat single tool ---
+chat-single-tool time=10.295603s
+--- chat followup with tool history ---
+chat-followup time=3.894833s
+--- RAG SSE ---
+rag-sse time=7.628878s
+--- sessions ---
+sessions HTTP 200
+{
+ "recommend_first": {
+  "code": 200,
+  "success": true,
+  "city": "杭州",
+  "days": 1,
+  "totalBudget": 800.0,
+  "itineraryDays": 1,
+  "error": ""
+ },
+ "recommend_second": {
+  "code": 200,
+  "success": true,
+  "city": "杭州",
+  "days": 1,
+  "totalBudget": 800.0,
+  "itineraryDays": 1,
+  "error": ""
+ },
+ "validation": {
+  "code": 400,
+  "success": false,
+  "message": "天数不能小于1"
+ },
+ "plans_before": {
+  "code": 200,
+  "success": true,
+  "count": 0
+ },
+ "plans_after_first": {
+  "code": 200,
+  "success": true,
+  "count": 1
+ },
+ "plans_after_second": {
+  "code": 200,
+  "success": true,
+  "count": 1
+ },
+ "sessions": {
+  "code": 200,
+  "success": true,
+  "count": 4
+ }
+}

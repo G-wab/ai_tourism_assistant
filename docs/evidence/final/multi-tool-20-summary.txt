@@ -1,0 +1,21 @@
+run=1 time=12.084796s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=2 time=15.196893s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=3 time=13.585138s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=4 time=14.515396s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=5 time=16.395350s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=6 time=14.781058s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=7 time=12.799717s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=8 time=14.836738s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=9 time=15.532874s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=10 time=14.824873s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=11 time=14.172720s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=12 time=14.886607s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=13 time=15.525878s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=14 time=14.660559s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=15 time=15.953451s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=16 time=14.997903s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=17 time=14.598230s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=18 time=16.158532s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=19 time=15.926986s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+run=20 time=14.677488s searchTool=1 weatherTool=1 done=1 error=0 notice=0 PASS
+PASS_COUNT=20/20
