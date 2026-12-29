@@ -30,7 +30,7 @@ v3 是把 v2 中手写的 LLM 调用层（`LLMutils` 的 OkHttp 拼接）替换�
 
 - CORS 收敛（`addAllowedOriginPattern("*")` + 凭证冲突问题）
 - LangChain4j、多 Agent、MCP 协议
-- 向量数据库（v3 的 Embedding 存 H2 TEXT 列 + 内存余弦，28 条数据量足够）
+- 向量数据库（v3 的 Embedding 存 H2 TEXT 列 + 内存余弦，27 条数据量足够）
 - 前端改动（Vue 端零修改，接口契约不变）
 
 ---
@@ -437,7 +437,7 @@ ALTER TABLE attraction_kb ADD COLUMN IF NOT EXISTS embedding TEXT;
 -- H2 语法；TEXT 存 JSON 数组形式的 1024 维浮点向量
 ```
 
-H2 是 `jdbc:h2:mem` 内存库且 `spring.sql.init.mode: always`，每次启动重建，直接把列加进建表语句即可（若用文件模式才需要 ALTER）。`data.sql` 的 28 条种子数据不动，`embedding` 留空，由启动预热填充。
+H2 是 `jdbc:h2:mem` 内存库且 `spring.sql.init.mode: always`，每次启动重建，直接把列加进建表语句即可（若用文件模式才需要 ALTER）。`data.sql` 的 27 条种子数据不动，`embedding` 留空，由启动预热填充。
 
 ### 8.2 启动预热
 
@@ -474,7 +474,7 @@ public class EmbeddingWarmUp implements ApplicationRunner {
 }
 ```
 
-28 条数据 × 1 次 Embedding 调用，启动成本约几秒、费用可忽略。
+27 条数据 × Embedding 调用，启动成本约几秒、费用可忽略。
 
 ### 8.3 混合检索 + RRF 融合
 
@@ -512,7 +512,7 @@ private List<AttractionKb> rrfMerge(List<AttractionKb> kw, List<AttractionKb> ve
 }
 ```
 
-`vectorSearch()` 全表加载后内存余弦（28 条 × 1024 维，无性能问题）。选择 RRF 而非分数加权的原因：BM25 分数和余弦相似度量纲不同，直接加权需要调参；RRF 只用排名不用分数，无需归一化。
+`vectorSearch()` 全表加载后内存余弦（27 条 × 1024 维，无性能问题）。选择 RRF 而非分数加权的原因：BM25 分数和余弦相似度量纲不同，直接加权需要调参；RRF 只用排名不用分数，无需归一化。
 
 ### 8.4 效果验证
 
@@ -550,7 +550,7 @@ v2 的 `recommend()` 每次都插入 `trip_plan` 表。加 `@Cacheable` 后命�
 |--------|------|--------|
 | `RagServiceTest` | `rrfMerge` 两路有交集/无交集 | 融合排名正确，无重复、无丢失 |
 | `RagServiceTest` | 同义词查询（8.4 的 10 组） | 混合路命中数 > 纯关键词路 |
-| `EmbeddingWarmUpTest` | 预热后全表 embedding 非空 | 28/28 填充 |
+| `EmbeddingWarmUpTest` | 预热后全表 embedding 非空 | 27/27 填充 |
 | `TravelServiceTest` | 缓存命中（Mock ChatClient） | 第二次调用不触发 LLM |
 | `ChatStreamServiceTest` | loadHistoryMessages 含 tool 消息 | 返回 `ToolResponseMessage` 类型 |
 
@@ -635,3 +635,18 @@ org/example/traveljavaserver/
 ├── tool/                        # @Tool 改造，Tool/ToolRegistry 标记退役
 └── utils/LLMutils.java         # @Deprecated 保留
 ```
+
+---
+
+## 实施纠偏与实测说明（2026-12-29 补充）
+
+本节记录实施时与上文设计不一致的实测结论，冲突处以本节为准：
+
+1. **种子数据条数**：`attraction_kb` 实际为 27 条（覆盖北京、上海、成都、杭州、西安），上文出现的 28 条/28/28 均指此前的误记；另一条是 `chat_session` 的默认欢迎会话。
+2. **Spring AI 2.0.1 的 base-url**：实际必须包含 `/v1`（例如 `http://localhost:11434/v1`）。2.0.1 改用 openai-java SDK，不再自动补 `/v1`，照原文写法会 404。
+3. **请求级超时**：自动配置的 `OpenAiChatOptions` 默认请求超时为 60s，且仅配置 `spring.ai.openai.timeout` 或 `chat.options.timeout` 不足以覆盖 OkHttp 读写超时。最终在 `SpringAiConfig` 中通过 `ChatClient.defaultOptions(OpenAiChatOptions.builder().timeout(...).maxRetries(...))` 与 `OpenAiHttpClientBuilderCustomizer` 同时设置。
+4. **Embedding 接口形态**：阿里云百炼工作空间地址只支持 DashScope 原生路径 `/services/embeddings/text-embedding/text-embedding`，OpenAI 兼容的 `/embeddings` 返回 404；实现使用 `DashScopeEmbeddingClient`，模型为 `qwen3.7-text-embedding`，返回 1024 维向量。
+5. **历史消息修复范围**：上文 7.5 只描述转换为 Spring AI 消息类型；实际还需要在每轮工具执行后把 assistant `tool_calls` 与 tool 响应按配对顺序落库，否则下一轮无法重建合法历史。
+6. **范围变更**：Entity 与 Mapper 为支持向量字段做了修改，前端 `request.js` 修复了流式首帧丢失与跨分块解析问题，接口地址支持 `VITE_API_BASE_URL`；并非“全部不动”。
+7. **流式迁移落地**：实际拆出 `ChatStreamService`，使用 `chatExecutor` 线程池并把下游回调与工具执行调度到 `chat-` 线程；旧 `LLMutils`、`ToolRegistry`、`Tool` 保留为 `@Deprecated` 源码，不再位于主链路。
+8. **验证证据**：实现与验证记录见 `README.md`、`docs/evidence/day1/`、`docs/evidence/day2/` 与 `docs/G2评审结论.md`。
