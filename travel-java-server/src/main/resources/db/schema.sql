@@ -55,6 +55,7 @@ CREATE TABLE attraction_kb (
     category        VARCHAR(50),             -- 景点 / 美食 / 交通 / 住宿
     description     TEXT,
     tags            VARCHAR(500),            -- 逗号分隔的关键词
-    rating          DECIMAL(3,1)
+    rating          DECIMAL(3,1),
+    embedding       TEXT                     -- 向量检索用：JSON 数组文本，启动时由预热任务写入
 );
 CREATE INDEX idx_kb_city ON attraction_kb(city);

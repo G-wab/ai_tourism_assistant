@@ -27,6 +27,20 @@ public interface AttractionKbMapper extends BaseMapper<AttractionKb> {
     List<AttractionKb> searchByCityAndKeyword(String city, String keyword, int limit);
 
     /**
+     * 不限定城市的关键词模糊检索（用于无法识别城市时的关键词路召回）
+     */
+    @Select("""
+            SELECT * FROM attraction_kb
+            WHERE name LIKE '%' || #{keyword} || '%'
+               OR tags LIKE '%' || #{keyword} || '%'
+               OR description LIKE '%' || #{keyword} || '%'
+               OR category LIKE '%' || #{keyword} || '%'
+            ORDER BY rating DESC
+            LIMIT #{limit}
+            """)
+    List<AttractionKb> searchByKeyword(String keyword, int limit);
+
+    /**
      * 只按城市取所有景点（用于城市概览）
      */
     @Select("SELECT * FROM attraction_kb WHERE city = #{city} ORDER BY rating DESC LIMIT #{limit}")
