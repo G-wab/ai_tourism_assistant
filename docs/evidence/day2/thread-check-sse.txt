@@ -1,0 +1,6 @@
+data:{"type":"chunk","content":"收到"}
+
+data:{"type":"chunk","content":"。"}
+
+data:{"done":true}
+

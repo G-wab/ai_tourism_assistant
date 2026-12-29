@@ -1,6 +1,6 @@
-# 混合检索与流式对话验证记录（2026-12-29）
+# 混合检索、流式对话与联调验证记录（2026-12-29）
 
-环境：Windows / JDK 25 / Spring Boot 4.0.6 / Spring AI 2.0.1；对话模型为本地 Ollama `qwen3:8b`（关闭思考模式）；Embedding 为阿里云百炼 `qwen3.7-text-embedding`（密钥保存于本地忽略文件 `.env`，未入库、未写入证据）。
+环境：Windows / JDK 25 / Spring Boot 4.0.6 / Spring AI 2.0.1；对话模型为本地 Ollama `qwen3:8b`（关闭思考模式）；Embedding 为阿里云百炼 `qwen3.7-text-embedding`（密钥保存在本地忽略文件 `.env`，未入库、未写入证据）。
 
 ## 1. 百炼 Embedding 真实调用
 
@@ -10,24 +10,26 @@
 
 ## 2. 知识库预热与 10 组同义查询对比
 
-- 启动预热：`[embedding] 预热完成，共 27 条，模型 qwen3.7-text-embedding`，日志见 `server-log-summary.txt`。
+- 启动预热：`[embedding] 预热完成，共 27 条，模型 qwen3.7-text-embedding`，见 `server-log-summary.txt`。
 - 在线评估：`RAG_EVAL_LIVE=true mvn test -Dtest=RagEvalLiveTest`，结果见 `rag-eval.txt`。
   - 关键词路命中：**0/10**
   - 混合检索命中：**10/10**（RRF 融合后取 top-3）
 
-## 3. 流式对话端到端
+## 3. 流式对话与线程验证
 
-命令示例：`POST /api/travel/chat`，请求体 `{"sessionId":"sse-day2-final","message":"..."}`。
+- 线程名：`[chat] stream start ... thread=chat-1`、`[Tool:search_attractions]` 运行于 `chat-2`、`[chat] stream completed ... thread=chat-2`；回调与工具均调度回 `chatExecutor`。
+- 基础三轮：`chat-turn1-sse.txt`、`chat-turn2-tool-sse.txt`、`chat-turn3-history-sse.txt`。
+- 同轮多工具连续 10 次：每次均调用 `search_attractions` 与 `get_weather` 且收到 `done`，无解析失败；明细见 `multi-tool-10-summary.txt` 与 `multi-tool-run-01.txt` 至 `multi-tool-run-10.txt`。
+- 带工具历史的下一轮：不调用工具，直接根据上文回答北京美食与天气；见 `followup-context-sse.txt`。
+- 检索问答 SSE：`帝都有哪些皇家建筑` 回答提到故宫博物院与天坛公园，未调用工具；见 `rag-sse.txt`。
 
-| 轮次 | 输入 | 耗时 | 结果 | 文件 |
-|---|---|---|---|---|
-| 1 | 你好，只回复收到 | 8.04s | SSE 输出 `收到` 与 `done` | `chat-turn1-sse.txt` |
-| 2 | 北京有什么美食？请调用工具查询，然后用一句话回答 | 9.51s | 输出 `[工具调用中...]`、`[工具执行] search_attractions` 与流式回答；落库顺序 assistant(tool_calls) → tool → assistant | `chat-turn2-tool-sse.txt` |
-| 3 | 用一句话总结刚才的推荐 | 3.46s | 携带工具消息历史经 Spring AI Message 转换后正常回复 | `chat-turn3-history-sse.txt` |
+## 4. 前端构建与页面联调
 
-日志摘要 `server-log-summary.txt` 包含：启动预热进度、工具调用日志 `[Tool:search_attractions]`、`chat_message` 三类写入语句顺序。
+- `npm run build` 成功；预览服务启动于 `http://127.0.0.1:5173`。
+- 无头浏览器检查：首页渲染、详情缺参提示、带参详情生成、对话普通流式与工具卡片均通过；见 `frontend-pages.txt`、`frontend-detail-result.txt`、`frontend-chat-ui.txt`。
+- 修复内容：删除预读首帧；增加跨分块行缓冲；校验 HTTP 状态；完成事件去重；接口地址支持 `VITE_API_BASE_URL`。
 
-## 4. 自动测试
+## 5. 自动测试
 
 `cd travel-java-server && mvn clean package`
 

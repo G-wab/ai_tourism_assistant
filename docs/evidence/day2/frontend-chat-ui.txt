@@ -1,0 +1,6 @@
+turn1_click= clicked
+turn1_completed= true text= 你好，只回复收到 | 21:35 | 收到。 | 21:35
+turn2_click= clicked
+turn2_completed= true
+tool_card= 调用工具：search_attractions | [{"id":6,"city":"北京","name":"全聚德烤鸭","category":"美食","description":"中华老字号，始创于1864年，以挂炉烤鸭闻名世界，被誉为\"天下第一美味\"。","tags":"烤鸭,老字号,京菜,必吃","rating":4.7},{"id":7,"c
+messages_tail= 工具调用中...] > [工具执行] search_attractions: [{"id":6,"city":"北京","name":"全聚德烤鸭","category":"美食","description":"中华老字号，始创于1864年，以挂炉烤鸭闻名世界，被誉为\"天下第一美味\"。","tags":"烤鸭,老字号,京菜,必吃","rating":4.7},{"id":7,"city":"北京","name":"炸酱面","category":"美食","descri... 北京的美食有全聚德烤鸭和炸酱面，都是极具代表性的京味佳肴。 | 21:35
