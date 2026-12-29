@@ -72,7 +72,7 @@ public class ChatStreamService {
     @Value("${chat.max-history:8}")
     private int maxHistory;
 
-    @Value("${llm.timeout-seconds:300}")
+    @Value("${chat.timeout-seconds:300}")
     private int llmTimeoutSeconds;
 
     public ChatStreamService(ChatClient chatClient,

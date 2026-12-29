@@ -34,3 +34,5 @@ test-out/
 .env
 .env.*
 !.env.example
+# 人工联调时产生的临时运行日志
+docs/evidence/**/manual-verify-*.log

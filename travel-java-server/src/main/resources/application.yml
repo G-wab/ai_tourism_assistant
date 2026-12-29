@@ -50,14 +50,6 @@ mybatis-plus:
     db-config:
       id-type: auto
 
-# Legacy /chat 链路（T3 流式迁移完成前保留；Spring AI 走 spring.ai.openai.*）
-llm:
-  base-url: ${LLM_BASE_URL:http://localhost:11434/v1}
-  model: ${LLM_MODEL:qwen3:8b}
-  api-key: ${LLM_API_KEY:""}
-  # 大模型读取超时（秒）：本地 qwen3:8b 生成完整行程 JSON 实测需 180s+，留足余量
-  timeout-seconds: ${LLM_TIMEOUT_SECONDS:300}
-
 rag:
   # 简易 RAG：每条用户消息最多拼接 3 条知识库检索结果
   top-k: 3
@@ -75,5 +67,5 @@ embedding:
 chat:
   # 多轮对话：上下文最多保留 8 条历史消息（不含 system）
   max-history: 8
-  # Function Calling 最大循环次数（防止无限循环）
-  max-tool-rounds: 3
+  # 大模型读取超时（秒）：本地 qwen3:8b 生成完整行程 JSON 实测需 180s+，留足余量
+  timeout-seconds: ${LLM_TIMEOUT_SECONDS:300}

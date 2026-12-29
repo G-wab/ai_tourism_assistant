@@ -1,6 +1,5 @@
 package org.example.traveljavaserver.tool;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -8,7 +7,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -18,38 +16,11 @@ import java.util.Random;
  */
 @Slf4j
 @Component
-public class WeatherTool implements Tool {
+public class WeatherTool {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Random random = new Random();
 
-    @Override
-    public String name() {
-        return "get_weather";
-    }
-
-    @Override
-    public Map<String, Object> definition() {
-        Map<String, Object> def = new LinkedHashMap<>();
-        def.put("type", "function");
-        Map<String, Object> fn = new LinkedHashMap<>();
-        fn.put("name", name());
-        fn.put("description", "查询指定城市的天气信息，返回温度、天气描述与出行建议。");
-        Map<String, Object> params = new LinkedHashMap<>();
-        params.put("type", "object");
-        Map<String, Object> props = new LinkedHashMap<>();
-        Map<String, Object> cityP = new LinkedHashMap<>();
-        cityP.put("type", "string");
-        cityP.put("description", "城市名");
-        props.put("city", cityP);
-        params.put("properties", props);
-        params.put("required", List.of("city"));
-        fn.put("parameters", params);
-        def.put("function", fn);
-        return def;
-    }
-
-    /** v3：Spring AI 工具入口（旧链路 execute 委托到本方法）。 */
     @org.springframework.ai.tool.annotation.Tool(name = "get_weather", description = "查询指定城市的天气信息，返回温度、天气描述与出行建议。")
     public String getWeather(@ToolParam(description = "城市名") String city) {
         // 简单的"伪天气"
@@ -71,10 +42,4 @@ public class WeatherTool implements Tool {
         }
     }
 
-    @Override
-    public String execute(String arguments) throws Exception {
-        JsonNode args = objectMapper.readTree(arguments);
-        String city = args.path("city").asText("");
-        return getWeather(city);
-    }
 }
