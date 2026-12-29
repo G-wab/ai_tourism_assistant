@@ -49,13 +49,13 @@ travel-java-server/src/main/java/org/example/traveljavaserver/
 │   ├── TravelService.java        # 核心改动面：recommend() + doChat()
 │   └── RagService.java           # 改造为混合检索
 ├── tool/
-│   ├── Tool.java                 # 已删除（可从 v2-final 标签查看）
-│   ├── ToolRegistry.java         # 已删除（可从 v2-final 标签查看）
+│   ├── Tool.java                 # 已删除（可从 Git 历史中的 v2 基线提交查看）
+│   ├── ToolRegistry.java         # 已删除（可从 Git 历史中的 v2 基线提交查看）
 │   ├── AttractionSearchTool.java # 改为 @Tool 注解
 │   ├── WeatherTool.java          # 改为 @Tool 注解
 │   └── SaveTripPlanTool.java     # 改为 @Tool 注解
 ├── utils/
-│   └── LLMutils.java             # 已删除（可从 v2-final 标签查看）
+│   └── LLMutils.java             # 已删除（可从 Git 历史中的 v2 基线提交查看）
 └── resources/
     ├── application.yml           # 新增 spring.ai.* 配置
     └── db/schema.sql              # attraction_kb 加 embedding 列
@@ -241,7 +241,7 @@ private static final String SYSTEM_PLANNER =
 - `LLMutils.chat()`、`buildRequestBody()`：随类整体删除（实际落地按负责人决定不保留源码）
 - `LLMutils.escapeJson()`：直接删除（死代码）
 
-协议层对比改为查看 Git 历史中的 `v2-final` 标签：面试时仍可对照该标签讲清 OpenAI 协议裸调用（请求体结构、SSE 分帧、tool_calls 分片）与框架封装的差异。
+协议层对比改为查看 Git 历史中的 v2 基线提交：面试时仍可对照该提交讲清 OpenAI 协议裸调用（请求体结构、SSE 分帧、tool_calls 分片）与框架封装的差异。
 
 ---
 
@@ -290,7 +290,7 @@ public class AttractionSearchTool {
 
 `ToolRegistry` 的"Spring 自动发现所有 Tool Bean"设计在 Spring AI 里是原生能力：`.tools(attractionSearchTool, weatherTool, saveTripPlanTool)` 直接传 Bean 实例，框架完成注册、Schema 生成、参数反序列化（直接映射到方法参数，不再手写 `arguments` 字符串解析）。
 
-`Tool.java` 接口与 `ToolRegistry.java` 已随旧实现一并删除，理由同 5.4；历史实现可在 `v2-final` 标签查看。
+`Tool.java` 接口与 `ToolRegistry.java` 已随旧实现一并删除，理由同 5.4；历史实现可在 Git 历史中的 v2 基线提交查看。
 
 ### 6.3 面试话术点
 
@@ -584,7 +584,7 @@ v2 的 5 个接口全部回归：`/hello`、`/recommend`、`/chat`、`/plans`、
 | 6 | 混合 RAG 同义词命中 | 10 组查询 ≥8 组改善 |
 | 7 | 裸线程消除 | 线程名统一 `chat-` 前缀，来自线程池 |
 | 8 | 全部回归用例通过 | 10.3 |
-| 9 | v2 代码以 git tag 保留 | `git tag v2-final` |
+| 9 | v2 代码保留在 Git 历史中（不保留标签） | v2 基线提交 |
 
 ---
 
@@ -602,7 +602,7 @@ v2 的 5 个接口全部回归：`/hello`、`/recommend`、`/chat`、`/plans`、
 | T4 schema 变更 + 预热 + 混合 RAG | W6 前半 | 1 天 | 无 |
 | 测试补齐 + DoD 核对 + README 更新 | W6 后半 | 1 天 | 全部 |
 
-git 工作流：`main` 打 `v2-final` 标签后切 `feature/v3-spring-ai` 分支开发，完成后合回。
+git 工作流：`main` 保留 v2 基线提交后切 `feature/v3-spring-ai` 分支开发，完成后合回。
 
 ---
 
@@ -614,7 +614,7 @@ git 工作流：`main` 打 `v2-final` 标签后切 `feature/v3-spring-ai` 分支
 | 硅基流动兼容层路径差异（/v1 拼接） | 中 | 404 | 4.2 坑 1 已说明；必要时覆写 completions-path |
 | GLM-5.1 对 Structured Output 偶发不稳 | 低 | recommend 偶发解析失败 | `.entity()` 本身含格式指令重试语义；极端情况查 legacy 日志对照 |
 | 流式 + 工具的框架行为与预期不符 | 中 | chat 链路异常 | T3 拆分到独立 ChatStreamService，可单独回退到 legacy 路径 |
-| 整体阻塞 | — | — | 回滚方案：`git checkout v2-final`，v3 全程在分支上进行，main 不受影响 |
+| 整体阻塞 | — | — | 回滚方案：`git checkout <v2 基线提交>`，v3 全程在分支上进行，main 不受影响 |
 
 ---
 
@@ -649,5 +649,7 @@ org/example/traveljavaserver/
 4. **Embedding 接口形态**：阿里云百炼工作空间地址只支持 DashScope 原生路径 `/services/embeddings/text-embedding/text-embedding`，OpenAI 兼容的 `/embeddings` 返回 404；实现使用 `DashScopeEmbeddingClient`，模型为 `qwen3.7-text-embedding`，返回 1024 维向量。
 5. **历史消息修复范围**：上文 7.5 只描述转换为 Spring AI 消息类型；实际还需要在每轮工具执行后把 assistant `tool_calls` 与 tool 响应按配对顺序落库，否则下一轮无法重建合法历史。
 6. **范围变更**：Entity 与 Mapper 为支持向量字段做了修改，前端 `request.js` 修复了流式首帧丢失与跨分块解析问题，接口地址支持 `VITE_API_BASE_URL`；并非“全部不动”。
-7. **流式迁移落地**：实际拆出 `ChatStreamService`，使用 `chatExecutor` 线程池并把下游回调与工具执行调度到 `chat-` 线程；旧 `LLMutils`、`ToolRegistry`、`Tool` 与三个工具的旧 `execute` 方法已按负责人决定彻底删除（协议对比改看 `v2-final` 标签），上文“保留源码”的设计说明不再适用。
+7. **流式迁移落地**：实际拆出 `ChatStreamService`，使用 `chatExecutor` 线程池并把下游回调与工具执行调度到 `chat-` 线程；旧 `LLMutils`、`ToolRegistry`、`Tool` 与三个工具的旧 `execute` 方法已按负责人决定彻底删除（协议对比改看 Git 历史中的 v2 基线提交），上文“保留源码”的设计说明不再适用。
 8. **验证证据**：实现与验证记录见 `README.md`、`docs/evidence/day1/`、`docs/evidence/day2/` 与 `docs/G2评审结论.md`。
+9. **行程生成校验**：模型偶发只返回 `{"success": true}` 或空行程；`TravelPlanner` 现校验 `dailyItinerary` 与每日时段完整性，不合格结果抛出异常、不进入缓存也不落库，避免详情页出现空白行程。
+10. **对话展示与标签**：对话页仅展示模型最终回答，后端不再通过 SSE 推送工具调用过程，前端移除了工具卡片；城市选择器因桌面端 Vant Picker 不支持滚轮，改为可滚动网格列表。原 `v2-final` 标签已按要求删除，旧实现改从 Git 历史中的 v2 基线提交查看。
