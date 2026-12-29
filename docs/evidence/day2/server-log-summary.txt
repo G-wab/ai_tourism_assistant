@@ -1,0 +1,15 @@
+2026-12-29T21:13:18.562+08:00  INFO 29880 --- [           main] o.e.t.TravelJavaServerApplication        : Started TravelJavaServerApplication in 9.115 seconds (process running for 10.413)
+2026-12-29T21:13:20.236+08:00  INFO 29880 --- [           main] o.e.t.service.EmbeddingWarmUp            : [embedding] 预热进度 10/27
+==>  Preparing: INSERT INTO chat_session ( session_id, title, user_id, created_at, updated_at ) VALUES ( ?, ?, ?, ?, ? )
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+2026-12-29T21:13:20.534+08:00  INFO 29880 --- [           main] o.e.t.service.EmbeddingWarmUp            : [embedding] 预热进度 20/27
+2026-12-29T21:13:20.768+08:00  INFO 29880 --- [           main] o.e.t.service.EmbeddingWarmUp            : [embedding] 预热进度 27/27
+2026-12-29T21:13:20.769+08:00  INFO 29880 --- [           main] o.e.t.service.EmbeddingWarmUp            : [embedding] 预热完成，共 27 条，模型 qwen3.7-text-embedding
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+2026-12-29T21:13:39.213+08:00  INFO 29880 --- [oundedElastic-2] o.e.t.tool.AttractionSearchTool          : [Tool:search_attractions] city=北京, keyword=美食, hits=2
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, tool_calls, created_at ) VALUES ( ?, ?, ?, ?, ? )
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, tool_name, tool_call_id, created_at ) VALUES ( ?, ?, ?, ?, ?, ? )
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )
+==>  Preparing: INSERT INTO chat_message ( session_id, role, content, created_at ) VALUES ( ?, ?, ?, ? )

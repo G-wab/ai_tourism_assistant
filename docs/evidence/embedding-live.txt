@@ -1,0 +1,2 @@
+../docs/evidence/embedding-live-raw.log:EMBED_LIVE_OK model=qwen3.7-text-embedding dim=1024 elapsedMs=123
+target/surefire-reports/org.example.traveljavaserver.EmbeddingLiveTest.txt:Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.166 s -- in org.example.traveljavaserver.EmbeddingLiveTest
