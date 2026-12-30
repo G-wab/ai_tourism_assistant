@@ -1,0 +1,34 @@
+# 2026-12-30 30 ç»„ RAG åœ¨çº¿è¯„æµ‹ï¼ˆçœŸå®ç™¾ç‚¼ Embeddingï¼Œqwen3.7-text-embeddingï¼‰
+# å‘½ä»¤ï¼šRAG_EVAL_LIVE=true mvn -q -Dtest=RagEvalLiveTest test
+RAG_WARMUP_OK embedded=27 model=qwen3.7-text-embedding
+RAG_EVAL query=µÛ¶¼ÓĞÄÄĞ©»Ê¼Ò½¨Öş | keyword=[] hit=false | hybrid=[¹Ê¹¬²©ÎïÔº, ÌìÌ³¹«Ô°, ÒÃºÍÔ°] hit=true
+RAG_EVAL query=±±¾©ÀÏ×ÖºÅ¿¾Ñ¼ÄÄ¼ÒºÃ | keyword=[] hit=false | hybrid=[È«¾ÛµÂ¿¾Ñ¼, ÄÏÂà¹ÄÏï, Õ¨½´Ãæ] hit=true
+RAG_EVAL query=È¥±±¾©ÅÀÃ÷³¤³ÇÄÄÒ»¶Î×î¾­µä | keyword=[] hit=false | hybrid=[³¤³Ç£¨°Ë´ïÁë£©, ÄÏÂà¹ÄÏï, ÌìÌ³¹«Ô°] hit=true
+RAG_EVAL query=±±¾©¼ÀÌìµÄ¹Å´ú½¨ÖşÈº | keyword=[] hit=false | hybrid=[ÌìÌ³¹«Ô°, ¹Ê¹¬²©ÎïÔº, ÒÃºÍÔ°] hit=true
+RAG_EVAL query=±±¾©×Ï½û³ÇÊÇÄÄ¸ö³¯´úµÄ¹¬µî | keyword=[] hit=false | hybrid=[¹Ê¹¬²©ÎïÔº, ÒÃºÍÔ°, ÌìÌ³¹«Ô°] hit=true
+RAG_EVAL query=±±¾©ºúÍ¬Àï¹ä½Ö³ÔĞ¡³ÔµÄµØ·½ | keyword=[] hit=false | hybrid=[ÄÏÂà¹ÄÏï, È«¾ÛµÂ¿¾Ñ¼, Õ¨½´Ãæ] hit=true
+RAG_EVAL query=±±¾©ÓĞÄÄĞ©µØµÀµÄÀÏ±±¾©ÃæÊ³ | keyword=[] hit=false | hybrid=[Õ¨½´Ãæ, È«¾ÛµÂ¿¾Ñ¼, ÄÏÂà¹ÄÏï] hit=true
+RAG_EVAL query=ÉÏº£ÓĞÄÄĞ©ºÃ³ÔµÄ | keyword=[] hit=false | hybrid=[Ğ¡Áı°ü, Éú¼åÂøÍ·, ÄÏ¾©Â·²½ĞĞ½Ö] hit=true
+RAG_EVAL query=ÉÏº£¿´Ò¹¾°µÄºÃÈ¥´¦ | keyword=[] hit=false | hybrid=[ÍâÌ², ¶«·½Ã÷Öé, ÄÏ¾©Â·²½ĞĞ½Ö] hit=true
+RAG_EVAL query=ÉÏº£¹ÅµäÔ°ÁÖºÍ³ÇÚòÃí¸½½ü¹äÊ²Ã´ | keyword=[] hit=false | hybrid=[Ô¥Ô°, ÄÏ¾©Â·²½ĞĞ½Ö, ÍâÌ²] hit=true
+RAG_EVAL query=ÉÏº£¹ºÎï¹ä½ÖµÄÉÌÒµ½Ö | keyword=[] hit=false | hybrid=[ÄÏ¾©Â·²½ĞĞ½Ö, ÍâÌ², Ô¥Ô°] hit=true
+RAG_EVAL query=ÉÏº£Æ¤±¡¶àÖ­µÄ´«Í³µãĞÄ | keyword=[] hit=false | hybrid=[Ğ¡Áı°ü, Éú¼åÂøÍ·, Ô¥Ô°] hit=true
+RAG_EVAL query=ÉÏº£¿´Íò¹ú½¨ÖşºÍ½­¾°µÄµØ·½ | keyword=[] hit=false | hybrid=[ÍâÌ², ¶«·½Ã÷Öé, Ô¥Ô°] hit=true
+RAG_EVAL query=³É¶¼ÊÊºÏ¿´ĞÜÃ¨µÄµØ·½ | keyword=[] hit=false | hybrid=[´óĞÜÃ¨·±ÓıÑĞ¾¿»ùµØ, ¶¼½­Ñß, ½õÀï] hit=true
+RAG_EVAL query=³É¶¼³Ô»ğ¹øÍÆ¼ö | keyword=[] hit=false | hybrid=[»ğ¹ø, ÖÓË®½È, ½õÀï] hit=true
+RAG_EVAL query=³É¶¼ÈıÌõ²¢ÅÅµÄÇå³¯ÀÏ½Ö | keyword=[] hit=false | hybrid=[¿íÕ­Ïï×Ó, ½õÀï, ÄÏÂà¹ÄÏï] hit=true
+RAG_EVAL query=³É¶¼¼ÍÄîÖî¸ğÁÁµÄÈı¹úÎÄ»¯½ÖÇø | keyword=[] hit=false | hybrid=[½õÀï, ¿íÕ­Ïï×Ó, ¶¼½­Ñß] hit=true
+RAG_EVAL query=³É¶¼¹Å´úË®Àû¹¤³Ì | keyword=[] hit=false | hybrid=[¶¼½­Ñß, ¿íÕ­Ïï×Ó, ½õÀï] hit=true
+RAG_EVAL query=³É¶¼ÂéÀ±µÄ´¨²Ë´ú±í | keyword=[] hit=false | hybrid=[»ğ¹ø, ÖÓË®½È, ½õÀï] hit=true
+RAG_EVAL query=º¼ÖİÊÊºÏÉ¢²½¿´ºşµÄµØ·½ | keyword=[] hit=false | hybrid=[Î÷ºş, ËÎ³Ç, ÁéÒşËÂ] hit=true
+RAG_EVAL query=º¼ÖİÇóÒöÔµµÄËÂÃí | keyword=[] hit=false | hybrid=[ÁéÒşËÂ, ËÎ³Ç, Î÷ºş] hit=true
+RAG_EVAL query=º¼Öİ¿´ºşºÍÀ×·åËşµÄ·ç¾°ÃûÊ¤ | keyword=[] hit=false | hybrid=[Î÷ºş, ÁéÒşËÂ, ËÎ³Ç] hit=true
+RAG_EVAL query=º¼ÖİËÎ´úÎÄ»¯Ö÷ÌâÑİ³ö | keyword=[] hit=false | hybrid=[ËÎ³Ç, Î÷ºş, ¶«ÆÂÈâ] hit=true
+RAG_EVAL query=º¼ÖİìÀµÃËÖÀÃµÄºìÉÕÖíÈâ | keyword=[] hit=false | hybrid=[¶«ÆÂÈâ, Î÷ºş, È«¾ÛµÂ¿¾Ñ¼] hit=true
+RAG_EVAL query=Î÷°²ÓĞÊ²Ã´ÀúÊ·¹Å¼£ | keyword=[] hit=false | hybrid=[´óÑãËş, ±øÂíÙ¸, »ØÃñ½Ö] hit=true
+RAG_EVAL query=Î÷°²Ğ¡³Ô½ÖÄÄ¼ÒÇ¿ | keyword=[] hit=false | hybrid=[»ØÃñ½Ö, Èâ¼ĞâÉ, ±øÂíÙ¸] hit=true
+RAG_EVAL query=Î÷°²ÇØÊ¼»ÊÁêµÄÅãÔá¿Ó | keyword=[] hit=false | hybrid=[±øÂíÙ¸, ´óÑãËş, Èâ¼ĞâÉ] hit=true
+RAG_EVAL query=Î÷°²ÌÆ´ú´æ·Å·ğ¾­µÄËş | keyword=[] hit=false | hybrid=[´óÑãËş, ±øÂíÙ¸, »ØÃñ½Ö] hit=true
+RAG_EVAL query=Î÷°²»Ø×å·çÎ¶Ğ¡³Ô½Ö | keyword=[] hit=false | hybrid=[»ØÃñ½Ö, Èâ¼ĞâÉ, ´óÑãËş] hit=true
+RAG_EVAL query=Î÷°²À°Ö­Èâ¼Ğ°×¼ªâÉÊÇÊ²Ã´ | keyword=[] hit=false | hybrid=[Èâ¼ĞâÉ, »ØÃñ½Ö, ±øÂíÙ¸] hit=true
+RAG_EVAL_SUMMARY total=30 keywordHits=0 hybridHits=30 improved=30 hybridMisses=[]
