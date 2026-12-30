@@ -5,20 +5,16 @@ spring:
   # 本地环境变量文件：不存在时自动忽略，便于开发时集中管理密钥而不提交到仓库
   config:
     import: optional:file:./.env[.properties]
+  # 运行环境使用 MySQL 8+；测试环境在 src/test/resources/application-test.yml 覆盖为 H2
   datasource:
-    url: jdbc:h2:mem:travel;DB_CLOSE_DELAY=-1;MODE=MySQL
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:travel_assistant}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${MYSQL_USER:travel}
+    password: ${MYSQL_PASSWORD:travel_pass}
+  # 运行环境不自动执行 db/schema.sql（其中含 DROP TABLE），由 docker/mysql/init 初始化一次
   sql:
     init:
-      mode: always
-      schema-locations: classpath:db/schema.sql
-      data-locations: classpath:db/data.sql
+      mode: never
   # v3: Spring AI ChatClient（OpenAI 兼容协议）
   # 实测 Spring AI 2.0.1 基于 openai-java SDK：base-url 必须带 /v1（SDK 只拼 /chat/completions）。
   # 文档 v3 中“base-url 不带 /v1”适用于 Spring AI 1.x，2.0.1 下会 404，务必保留 /v1。

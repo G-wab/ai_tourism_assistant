@@ -1,4 +1,15 @@
 spring:
+  # 测试固定使用 H2 内存库，不依赖本机 MySQL；每次测试重建表与种子数据
+  datasource:
+    url: jdbc:h2:mem:travel;DB_CLOSE_DELAY=-1;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      data-locations: classpath:db/data.sql
   ai:
     openai:
       api-key: test-key
