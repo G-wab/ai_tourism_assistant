@@ -37,10 +37,10 @@ public class TravelService {
     /**
      * 行程生成：Spring AI Structured Output + Caffeine 缓存；失败结果不进入缓存。
      */
-    @Cacheable(cacheNames = "trips", key = "#city + ':' + #days + ':' + #budget",
+    @Cacheable(cacheNames = "trips", key = "#userId + ':' + #city + ':' + #days + ':' + #budget",
             unless = "#result == null || #result.success == false")
-    public TravelRecommendVO recommend(String city, Integer days, Double budget) {
-        String cacheKey = cacheKey(city, days, budget);
+    public TravelRecommendVO recommend(String userId, String city, Integer days, Double budget) {
+        String cacheKey = cacheKey(userId, city, days, budget);
         RecommendLockService.LockHandle lock = recommendLockService.tryAcquire(cacheKey);
 
         if (lock.result() == RecommendLockService.AcquireResult.BUSY) {
@@ -60,7 +60,7 @@ public class TravelService {
                     return cached;
                 }
             }
-            TravelRecommendVO result = generateAndPersist(city, days, budget);
+            TravelRecommendVO result = generateAndPersist(userId, city, days, budget);
             // 在释放锁之前写入缓存，避免等待方获锁后看不到结果而重复调用模型
             if (lock.result() == RecommendLockService.AcquireResult.ACQUIRED && isValid(result)) {
                 Cache cache = cacheManager.getCache("trips");
@@ -76,7 +76,7 @@ public class TravelService {
         }
     }
 
-    private TravelRecommendVO generateAndPersist(String city, Integer days, Double budget) {
+    private TravelRecommendVO generateAndPersist(String userId, String city, Integer days, Double budget) {
         TravelRecommendVO result;
         try {
             result = travelPlanner.plan(city, days, budget);
@@ -87,12 +87,12 @@ public class TravelService {
             err.setError("旅游推荐失败: " + e.getMessage());
             return err;
         }
-        persistPlan(city, days, budget, result);
+        persistPlan(userId, city, days, budget, result);
         return result;
     }
 
-    private String cacheKey(String city, Integer days, Double budget) {
-        return city + ":" + days + ":" + budget;
+    private String cacheKey(String userId, String city, Integer days, Double budget) {
+        return userId + ":" + city + ":" + days + ":" + budget;
     }
 
     private boolean isValid(TravelRecommendVO result) {
@@ -132,7 +132,7 @@ public class TravelService {
         }
     }
 
-    private void persistPlan(String city, Integer days, Double budget, TravelRecommendVO result) {
+    private void persistPlan(String userId, String city, Integer days, Double budget, TravelRecommendVO result) {
         try {
             String planId = "tp-" + System.currentTimeMillis();
             TripPlan p = new TripPlan();
@@ -144,7 +144,7 @@ public class TravelService {
             p.setPlanJson(objectMapper.writeValueAsString(result));
             if (result.getTips() != null) p.setTips(String.join("\n", result.getTips()));
             if (result.getWarnings() != null) p.setWarnings(String.join("\n", result.getWarnings()));
-            p.setUserId("guest");
+            p.setUserId(userId);
             tripPlanMapper.insert(p);
             log.info("[recommend] persisted planId={}", planId);
         } catch (Exception pe) {
@@ -152,9 +152,11 @@ public class TravelService {
         }
     }
 
-    public List<TripPlan> listRecentTrips(int limit) {
+    public List<TripPlan> listRecentTrips(String userId, int limit) {
         LambdaQueryWrapper<TripPlan> q = new LambdaQueryWrapper<>();
-        q.orderByDesc(TripPlan::getCreatedAt).last("LIMIT " + limit);
+        q.eq(TripPlan::getUserId, userId)
+                .orderByDesc(TripPlan::getCreatedAt)
+                .last("LIMIT " + limit);
         return tripPlanMapper.selectList(q);
     }
 
@@ -165,18 +167,21 @@ public class TravelService {
         return list.isEmpty() ? null : list.get(0);
     }
 
-    public List<ChatSession> listRecentSessions(int limit) {
+    public List<ChatSession> listRecentSessions(String userId, int limit) {
         LambdaQueryWrapper<ChatSession> q = new LambdaQueryWrapper<>();
-        q.orderByDesc(ChatSession::getUpdatedAt).last("LIMIT " + limit);
+        q.eq(ChatSession::getUserId, userId)
+                .orderByDesc(ChatSession::getUpdatedAt)
+                .last("LIMIT " + limit);
         return chatSessionMapper.selectList(q);
     }
 
     /**
      * SSE 流式对话入口：创建 emitter 后交给独立 Bean 的 @Async 方法，确保代理生效。
      */
-    public SseEmitter chat(String sessionId, String userMessage) {
+    public SseEmitter chat(String sessionId, String userMessage, String userId) {
+        chatStreamService.verifySessionOwnership(sessionId, userId);
         SseEmitter emitter = new SseEmitter(chatStreamService.getTimeoutMillis());
-        chatStreamService.streamChat(sessionId, userMessage, emitter);
+        chatStreamService.streamChat(sessionId, userMessage, userId, emitter);
         return emitter;
     }
 }

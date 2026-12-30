@@ -27,3 +27,8 @@ recommend:
     enabled: false
 rate-limit:
   enabled: false
+
+security:
+  jwt:
+    secret: test-jwt-74d9d57479986af1d1f3ff52336b1523d56721d2ad9bb50f
+    expiration: 1h

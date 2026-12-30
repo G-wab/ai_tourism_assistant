@@ -3,6 +3,15 @@ SET NAMES utf8mb4;
 -- MySQL 8 初始化脚本：仅在数据卷首次创建时执行（docker-entrypoint-initdb.d）
 -- 注意：不包含 DROP TABLE，避免重复启动清空业务数据
 
+CREATE TABLE IF NOT EXISTS users (
+    id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username        VARCHAR(50)  NOT NULL UNIQUE,
+    password_hash   VARCHAR(100) NOT NULL,
+    nickname        VARCHAR(50),
+    role            VARCHAR(20)  DEFAULT 'USER',
+    created_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS chat_session (
     id              BIGINT AUTO_INCREMENT PRIMARY KEY,
     session_id      VARCHAR(50)  NOT NULL UNIQUE,

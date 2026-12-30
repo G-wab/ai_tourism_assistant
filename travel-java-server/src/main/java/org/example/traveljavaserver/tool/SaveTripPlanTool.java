@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.traveljavaserver.entity.TripPlan;
 import org.example.traveljavaserver.mapper.TripPlanMapper;
+import org.example.traveljavaserver.security.CurrentUser;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
@@ -42,7 +43,8 @@ public class SaveTripPlanTool {
         entity.setBudget(safeBudget);
         entity.setTotalBudget(safeBudget);
         entity.setPlanJson(plan == null ? "" : plan);
-        entity.setUserId("guest");
+        String currentUser = CurrentUser.get();
+        entity.setUserId(currentUser == null || currentUser.isBlank() ? "guest" : currentUser);
         tripPlanMapper.insert(entity);
         log.info("[Tool:save_trip_plan] saved planId={}, city={}, days={}", planId, city, safeDays);
 

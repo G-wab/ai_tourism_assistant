@@ -58,9 +58,9 @@ class TravelServiceCacheTest {
     void secondCallWithSameParamsHitsCache() {
         stubPlanner.result = okPlan();
 
-        TravelRecommendVO first = travelService.recommend("北京", 3, 3000.0);
+        TravelRecommendVO first = travelService.recommend("alice", "北京", 3, 3000.0);
         long start = System.nanoTime();
-        TravelRecommendVO second = travelService.recommend("北京", 3, 3000.0);
+        TravelRecommendVO second = travelService.recommend("alice", "北京", 3, 3000.0);
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
         assertTrue(Boolean.TRUE.equals(first.getSuccess()));
@@ -75,11 +75,11 @@ class TravelServiceCacheTest {
         stubPlanner.failuresLeft.set(1);
         stubPlanner.result = okPlan();
 
-        TravelRecommendVO first = travelService.recommend("上海", 2, 1500.0);
+        TravelRecommendVO first = travelService.recommend("bob", "上海", 2, 1500.0);
         assertFalse(Boolean.TRUE.equals(first.getSuccess()));
         assertTrue(first.getError().contains("stub failure"));
 
-        TravelRecommendVO second = travelService.recommend("上海", 2, 1500.0);
+        TravelRecommendVO second = travelService.recommend("bob", "上海", 2, 1500.0);
         assertTrue(Boolean.TRUE.equals(second.getSuccess()));
 
         assertEquals(2, stubPlanner.calls.get(), "失败结果不应被缓存，第二次必须重新调用 Planner");
@@ -99,6 +99,19 @@ class TravelServiceCacheTest {
         day.setMorning(morning);
         vo.setDailyItinerary(List.of(day));
         return vo;
+    }
+
+    @Test
+    void differentUsersDoNotShareCacheOrPlans() {
+        stubPlanner.result = okPlan();
+
+        TravelRecommendVO alice = travelService.recommend("alice", "杭州", 1, 800.0);
+        TravelRecommendVO bob = travelService.recommend("bob", "杭州", 1, 800.0);
+
+        assertTrue(Boolean.TRUE.equals(alice.getSuccess()));
+        assertTrue(Boolean.TRUE.equals(bob.getSuccess()));
+        assertEquals(2, stubPlanner.calls.get(), "不同用户的同参数请求不应共享缓存");
+        assertEquals(2L, tripPlanMapper.selectCount(null), "每个用户各自落库一条");
     }
 
     private void clearCache() {

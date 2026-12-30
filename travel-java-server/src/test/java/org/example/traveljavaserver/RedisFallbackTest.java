@@ -31,6 +31,6 @@ class RedisFallbackTest {
                 null, config.rateLimitScript(), false, 1, Duration.ofSeconds(1), 1, Duration.ofSeconds(1));
         assertTrue(service.tryAcquire("travel:ratelimit:test", 1, Duration.ofSeconds(1)));
         assertDoesNotThrow(() -> service.checkChat("session-a"));
-        assertDoesNotThrow(() -> service.checkRecommend("127.0.0.1"));
+        assertDoesNotThrow(() -> service.checkRecommend("user-a", "127.0.0.1"));
     }
 }

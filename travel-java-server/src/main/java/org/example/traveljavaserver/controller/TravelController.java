@@ -7,10 +7,12 @@ import org.example.traveljavaserver.dto.ChatRequestDTO;
 import org.example.traveljavaserver.dto.TravelRequestDTO;
 import org.example.traveljavaserver.entity.ChatSession;
 import org.example.traveljavaserver.entity.TripPlan;
+import org.example.traveljavaserver.security.AuthUser;
 import org.example.traveljavaserver.service.RateLimitService;
 import org.example.traveljavaserver.service.TravelService;
 import org.example.traveljavaserver.vo.Result;
 import org.example.traveljavaserver.vo.TravelRecommendVO;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -33,9 +35,11 @@ public class TravelController {
      * 同步生成行程 + 持久化
      */
     @PostMapping("/recommend")
-    public Result<TravelRecommendVO> recommend(@Valid @RequestBody TravelRequestDTO req, HttpServletRequest request) {
-        rateLimitService.checkRecommend(clientIp(request));
-        TravelRecommendVO vo = travelService.recommend(req.getCity(), req.getDays(), req.getBudget());
+    public Result<TravelRecommendVO> recommend(@Valid @RequestBody TravelRequestDTO req,
+                                               HttpServletRequest request,
+                                               @AuthenticationPrincipal AuthUser user) {
+        rateLimitService.checkRecommend(user.username(), clientIp(request));
+        TravelRecommendVO vo = travelService.recommend(user.username(), req.getCity(), req.getDays(), req.getBudget());
         return Result.ok(vo);
     }
 
@@ -43,29 +47,30 @@ public class TravelController {
      * 历史行程列表（Profile.vue 使用）
      */
     @GetMapping("/plans")
-    public Result<List<TripPlan>> listPlans() {
-        return Result.ok(travelService.listRecentTrips(20));
+    public Result<List<TripPlan>> listPlans(@AuthenticationPrincipal AuthUser user) {
+        return Result.ok(travelService.listRecentTrips(user.username(), 20));
     }
 
     /**
      * 会话列表（Chat.vue 使用）
      */
     @GetMapping("/sessions")
-    public Result<List<ChatSession>> listSessions() {
-        return Result.ok(travelService.listRecentSessions(20));
+    public Result<List<ChatSession>> listSessions(@AuthenticationPrincipal AuthUser user) {
+        return Result.ok(travelService.listRecentSessions(user.username(), 20));
     }
 
     /**
      * SSE 流式对话（支持多轮 + Function Calling）
      */
     @PostMapping(value = "/chat", produces = "text/event-stream")
-    public SseEmitter chat(@Valid @RequestBody ChatRequestDTO req) {
+    public SseEmitter chat(@Valid @RequestBody ChatRequestDTO req,
+                           @AuthenticationPrincipal AuthUser user) {
         String sid = req.getSessionId();
         if (sid == null || sid.isBlank()) {
             sid = "s-" + UUID.randomUUID().toString().substring(0, 12);
         }
-        rateLimitService.checkChat(sid);
-        return travelService.chat(sid, req.getMessage());
+        rateLimitService.checkChat(user.username());
+        return travelService.chat(sid, req.getMessage(), user.username());
     }
 
     /** 本地演示按 remoteAddr 限流；不信任可伪造的 X-Forwarded-For，生产需结合可信网关注入客户端 IP。 */

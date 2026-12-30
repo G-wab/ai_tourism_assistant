@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.traveljavaserver.common.SessionAccessDeniedException;
 import org.example.traveljavaserver.entity.ChatMessage;
 import org.example.traveljavaserver.entity.ChatSession;
 import org.example.traveljavaserver.mapper.ChatMessageMapper;
@@ -11,6 +12,7 @@ import org.example.traveljavaserver.mapper.ChatSessionMapper;
 import org.example.traveljavaserver.tool.AttractionSearchTool;
 import org.example.traveljavaserver.tool.SaveTripPlanTool;
 import org.example.traveljavaserver.tool.WeatherTool;
+import org.example.traveljavaserver.security.CurrentUser;
 import org.example.traveljavaserver.vo.StreamChunkVO;
 import org.example.traveljavaserver.vo.StreamDoneVO;
 import org.example.traveljavaserver.vo.StreamErrorVO;
@@ -99,11 +101,21 @@ public class ChatStreamService {
         return llmTimeoutSeconds * 1000L;
     }
 
+    /** 在创建 SSE 连接前同步校验会话归属，避免他人凭 sessionId 读取历史对话。 */
+    public void verifySessionOwnership(String sessionId, String userId) {
+        LambdaQueryWrapper<ChatSession> q = new LambdaQueryWrapper<>();
+        q.eq(ChatSession::getSessionId, sessionId).last("LIMIT 1");
+        List<ChatSession> list = chatSessionMapper.selectList(q);
+        if (!list.isEmpty() && !userId.equals(list.get(0).getUserId())) {
+            throw new SessionAccessDeniedException("无权访问该会话");
+        }
+    }
+
     @Async("chatExecutor")
-    public void streamChat(String sessionId, String userMessage, SseEmitter emitter) {
+    public void streamChat(String sessionId, String userMessage, String userId, SseEmitter emitter) {
         try {
-            log.info("[chat] stream start sessionId={} thread={}", sessionId, Thread.currentThread().getName());
-            ensureSession(sessionId);
+            log.info("[chat] stream start sessionId={} user={} thread={}", sessionId, userId, Thread.currentThread().getName());
+            ensureSession(sessionId, userId);
             saveMessage(sessionId, "user", userMessage, null, null, null);
 
             List<Map<String, Object>> history = loadHistoryMessages(sessionId);
@@ -113,7 +125,7 @@ public class ChatStreamService {
             messages.addAll(toSpringAiMessages(history));
 
             List<ToolExecutionRecord> toolRecords = Collections.synchronizedList(new ArrayList<>());
-            List<ToolCallback> toolCallbacks = wrapToolCallbacks(toolRecords);
+            List<ToolCallback> toolCallbacks = wrapToolCallbacks(toolRecords, userId);
 
             StringBuilder answer = new StringBuilder();
             AtomicBoolean terminal = new AtomicBoolean(false);
@@ -165,14 +177,14 @@ public class ChatStreamService {
         }
     }
 
-    private List<ToolCallback> wrapToolCallbacks(List<ToolExecutionRecord> records) {
+    private List<ToolCallback> wrapToolCallbacks(List<ToolExecutionRecord> records, String userId) {
         ToolCallback[] callbacks = MethodToolCallbackProvider.builder()
                 .toolObjects(attractionSearchTool, weatherTool, saveTripPlanTool)
                 .build()
                 .getToolCallbacks();
         List<ToolCallback> wrapped = new ArrayList<>(callbacks.length);
         for (ToolCallback callback : callbacks) {
-            wrapped.add(new RecordingToolCallback(callback, records));
+            wrapped.add(new RecordingToolCallback(callback, records, userId));
         }
         return wrapped;
     }
@@ -272,12 +284,15 @@ public class ChatStreamService {
         return generation.getOutput().getText();
     }
 
-    private ChatSession ensureSession(String sessionId) {
+    private ChatSession ensureSession(String sessionId, String userId) {
         LambdaQueryWrapper<ChatSession> q = new LambdaQueryWrapper<>();
         q.eq(ChatSession::getSessionId, sessionId).last("LIMIT 1");
         List<ChatSession> list = chatSessionMapper.selectList(q);
         if (!list.isEmpty()) {
             ChatSession s = list.get(0);
+            if (!userId.equals(s.getUserId())) {
+                throw new SessionAccessDeniedException("无权访问该会话");
+            }
             s.setUpdatedAt(LocalDateTime.now());
             chatSessionMapper.updateById(s);
             return s;
@@ -285,7 +300,7 @@ public class ChatStreamService {
         ChatSession s = new ChatSession();
         s.setSessionId(sessionId);
         s.setTitle("新对话 " + sessionId.substring(0, Math.min(6, sessionId.length())));
-        s.setUserId("guest");
+        s.setUserId(userId);
         s.setCreatedAt(LocalDateTime.now());
         s.setUpdatedAt(LocalDateTime.now());
         chatSessionMapper.insert(s);
@@ -357,6 +372,7 @@ public class ChatStreamService {
 
         private final ToolCallback delegate;
         private final List<ToolExecutionRecord> records;
+        private final String userId;
 
         @Override
         public ToolDefinition getToolDefinition() {
@@ -380,18 +396,18 @@ public class ChatStreamService {
 
         private String execute(String toolInput, Supplier<String> invocation) {
             String name = delegate.getToolDefinition().name();
-            String result = runOnChatExecutor(invocation);
+            String result = runOnChatExecutor(userId, invocation);
             String id = "call-" + UUID.randomUUID().toString().substring(0, 12);
             records.add(new ToolExecutionRecord(id, name, toolInput == null ? "" : toolInput, result == null ? "" : result));
             return result;
         }
 
-        private String runOnChatExecutor(Supplier<String> invocation) {
+        private String runOnChatExecutor(String currentUserId, Supplier<String> invocation) {
             try {
                 if (Thread.currentThread().getName().startsWith("chat-")) {
-                    return invocation.get();
+                    return invokeAsUser(currentUserId, invocation);
                 }
-                Future<String> future = chatExecutor.submit(invocation::get);
+                Future<String> future = chatExecutor.submit(() -> invokeAsUser(currentUserId, invocation));
                 return future.get();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -401,6 +417,16 @@ public class ChatStreamService {
                 if (cause instanceof RuntimeException re) throw re;
                 if (cause instanceof Error err) throw err;
                 throw new IllegalStateException("工具执行失败: " + (cause == null ? e.getMessage() : cause.getMessage()), cause);
+            }
+        }
+
+        /** 工具在异步线程中执行，通过 ThreadLocal 把当前登录用户传给保存行程工具。 */
+        private String invokeAsUser(String currentUserId, Supplier<String> invocation) {
+            CurrentUser.set(currentUserId);
+            try {
+                return invocation.get();
+            } finally {
+                CurrentUser.clear();
             }
         }
     }

@@ -1,6 +1,12 @@
 server:
   port: 3200
 
+security:
+  jwt:
+    # 生产/团队环境必须通过环境变量注入至少 32 字节的随机密钥；仓库与 .env.example 仅保留占位值
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:86400s}
+
 spring:
   # 本地环境变量文件：不存在时自动忽略，便于开发时集中管理密钥而不提交到仓库
   config:

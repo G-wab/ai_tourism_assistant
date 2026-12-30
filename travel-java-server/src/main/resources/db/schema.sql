@@ -2,10 +2,21 @@
 -- 智能旅游助手 · 数据库 Schema（H2 / MySQL 兼容）
 -- =============================================================
 
+DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS chat_message;
 DROP TABLE IF EXISTS chat_session;
 DROP TABLE IF EXISTS trip_plan;
 DROP TABLE IF EXISTS attraction_kb;
+
+-- 用户表：登录认证与用户归属；密码只保存 BCrypt 哈希
+CREATE TABLE users (
+    id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username        VARCHAR(50)  NOT NULL UNIQUE,
+    password_hash   VARCHAR(100) NOT NULL,
+    nickname        VARCHAR(50),
+    role            VARCHAR(20)  DEFAULT 'USER',
+    created_at      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
+);
 
 -- 会话表：每次"开始一段对话"创建一个 session
 CREATE TABLE chat_session (

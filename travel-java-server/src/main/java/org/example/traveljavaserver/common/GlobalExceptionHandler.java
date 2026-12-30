@@ -33,4 +33,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Result.fail(409, e.getMessage()));
     }
+
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<Result<Void>> handleAuth(AuthException e) {
+        return ResponseEntity.status(e.getStatus())
+                .body(Result.fail(e.getStatus().value(), e.getMessage()));
+    }
+
+    @ExceptionHandler(SessionAccessDeniedException.class)
+    public ResponseEntity<Result<Void>> handleSessionAccessDenied(SessionAccessDeniedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Result.fail(403, e.getMessage()));
+    }
 }

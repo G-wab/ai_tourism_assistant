@@ -13,8 +13,8 @@ import java.util.List;
 
 /**
  * 基于 Redis 固定窗口的接口限流：
- * - /chat 按 sessionId 计数（无鉴权场景的近似用户维度）
- * - /recommend 按客户端 IP 计数
+ * - /chat 按登录用户 userId 计数
+ * - /recommend 按登录用户 userId + 客户端 IP 计数
  * Redis 不可用时 fail-open（放行并记录 warn），避免限流组件故障阻断主流程。
  */
 @Slf4j
@@ -47,12 +47,13 @@ public class RateLimitService {
         this.recommendWindow = recommendWindow;
     }
 
-    public void checkChat(String sessionId) {
-        check(KEY_PREFIX + "chat:" + safeId(sessionId), chatLimit, chatWindow);
+    public void checkChat(String userId) {
+        check(KEY_PREFIX + "chat:" + safeId(userId), chatLimit, chatWindow);
     }
 
-    public void checkRecommend(String clientIp) {
-        check(KEY_PREFIX + "recommend:" + safeId(clientIp), recommendLimit, recommendWindow);
+    public void checkRecommend(String userId, String clientIp) {
+        check(KEY_PREFIX + "recommend:" + safeId(userId) + ":" + safeId(clientIp),
+                recommendLimit, recommendWindow);
     }
 
     public boolean isEnabled() {
