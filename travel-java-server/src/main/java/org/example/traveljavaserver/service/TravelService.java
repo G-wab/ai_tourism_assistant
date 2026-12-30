@@ -5,10 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.traveljavaserver.common.RecommendBusyException;
+import org.example.traveljavaserver.common.ResourceNotFoundException;
+import org.example.traveljavaserver.entity.ChatMessage;
 import org.example.traveljavaserver.entity.ChatSession;
 import org.example.traveljavaserver.entity.TripPlan;
+import org.example.traveljavaserver.mapper.ChatMessageMapper;
 import org.example.traveljavaserver.mapper.ChatSessionMapper;
 import org.example.traveljavaserver.mapper.TripPlanMapper;
+import org.example.traveljavaserver.vo.ChatMessageVO;
 import org.example.traveljavaserver.vo.TravelRecommendVO;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -16,6 +20,8 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -28,6 +34,7 @@ public class TravelService {
 
     private final TripPlanMapper tripPlanMapper;
     private final ChatSessionMapper chatSessionMapper;
+    private final ChatMessageMapper chatMessageMapper;
     private final TravelPlanner travelPlanner;
     private final ChatStreamService chatStreamService;
     private final RecommendLockService recommendLockService;
@@ -160,11 +167,56 @@ public class TravelService {
         return tripPlanMapper.selectList(q);
     }
 
-    public TripPlan getTripById(String planId) {
+    /**
+     * 历史行程只读回看：只查询当前用户自己的行程。
+     * 行程不存在与属于他人统一按“不存在”处理（404），避免 planId 被遍历时泄漏他人数据是否存在。
+     */
+    public TravelRecommendVO getPlanDetail(String planId, String userId) {
         LambdaQueryWrapper<TripPlan> q = new LambdaQueryWrapper<>();
-        q.eq(TripPlan::getPlanId, planId).last("LIMIT 1");
+        q.eq(TripPlan::getPlanId, planId)
+                .eq(TripPlan::getUserId, userId)
+                .last("LIMIT 1");
         List<TripPlan> list = tripPlanMapper.selectList(q);
-        return list.isEmpty() ? null : list.get(0);
+        if (list.isEmpty()) {
+            throw new ResourceNotFoundException("行程不存在或无权访问");
+        }
+        try {
+            return objectMapper.readValue(list.get(0).getPlanJson(), TravelRecommendVO.class);
+        } catch (Exception e) {
+            log.warn("[plans] 行程 JSON 解析失败 planId={}: {}", planId, e.getMessage());
+            throw new ResourceNotFoundException("行程数据无法读取，请重新生成");
+        }
+    }
+
+    /**
+     * 会话历史消息（只读回看）：先校验会话归属，再只返回 user / assistant 的最终文本。
+     * tool 记录、assistant 的 tool_calls 占位消息（content 为空）属于模型上下文，不返回给前端。
+     * 客户端生成的 sessionId 在首次发消息前尚未落库，查不到会话时返回空列表。
+     */
+    public List<ChatMessageVO> listSessionMessages(String sessionId, String userId, int limit) {
+        chatStreamService.verifySessionOwnership(sessionId, userId);
+        int fetchLimit = Math.max(limit, 1);
+        LambdaQueryWrapper<ChatMessage> q = new LambdaQueryWrapper<>();
+        q.eq(ChatMessage::getSessionId, sessionId)
+                .in(ChatMessage::getRole, List.of("user", "assistant"))
+                .isNotNull(ChatMessage::getContent)
+                .ne(ChatMessage::getContent, "")
+                .and(w -> w.isNull(ChatMessage::getToolCalls).or().eq(ChatMessage::getToolCalls, ""))
+                .orderByDesc(ChatMessage::getCreatedAt)
+                .orderByDesc(ChatMessage::getId)
+                .last("LIMIT " + fetchLimit);
+        List<ChatMessage> desc = chatMessageMapper.selectList(q);
+        Collections.reverse(desc);
+        List<ChatMessageVO> result = new ArrayList<>(desc.size());
+        for (ChatMessage m : desc) {
+            ChatMessageVO vo = new ChatMessageVO();
+            vo.setId(m.getId());
+            vo.setRole(m.getRole());
+            vo.setContent(m.getContent());
+            vo.setCreatedAt(m.getCreatedAt());
+            result.add(vo);
+        }
+        return result;
     }
 
     public List<ChatSession> listRecentSessions(String userId, int limit) {

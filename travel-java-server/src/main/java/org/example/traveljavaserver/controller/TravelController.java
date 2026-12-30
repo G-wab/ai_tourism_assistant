@@ -10,6 +10,7 @@ import org.example.traveljavaserver.entity.TripPlan;
 import org.example.traveljavaserver.security.AuthUser;
 import org.example.traveljavaserver.service.RateLimitService;
 import org.example.traveljavaserver.service.TravelService;
+import org.example.traveljavaserver.vo.ChatMessageVO;
 import org.example.traveljavaserver.vo.Result;
 import org.example.traveljavaserver.vo.TravelRecommendVO;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -52,11 +53,29 @@ public class TravelController {
     }
 
     /**
+     * 历史行程回看（只读，仅限本人行程；不存在或属于他人统一返回 404）
+     */
+    @GetMapping("/plans/{planId}")
+    public Result<TravelRecommendVO> getPlan(@PathVariable String planId,
+                                             @AuthenticationPrincipal AuthUser user) {
+        return Result.ok(travelService.getPlanDetail(planId, user.username()));
+    }
+
+    /**
      * 会话列表（Chat.vue 使用）
      */
     @GetMapping("/sessions")
     public Result<List<ChatSession>> listSessions(@AuthenticationPrincipal AuthUser user) {
         return Result.ok(travelService.listRecentSessions(user.username(), 20));
+    }
+
+    /**
+     * 会话历史消息（只读，仅返回 user/assistant 最终文本；他人会话返回 403）
+     */
+    @GetMapping("/sessions/{sessionId}/messages")
+    public Result<List<ChatMessageVO>> listSessionMessages(@PathVariable String sessionId,
+                                                           @AuthenticationPrincipal AuthUser user) {
+        return Result.ok(travelService.listSessionMessages(sessionId, user.username(), 200));
     }
 
     /**
