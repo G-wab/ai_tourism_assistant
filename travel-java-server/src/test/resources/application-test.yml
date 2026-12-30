@@ -20,6 +20,9 @@ spring:
           temperature: 0
 embedding:
   enabled: false
+  # 测试 profile 必须自包含：无 .env 的环境（如 CI）也要能解析 embedding.api-key 占位符
+  api-key: test-embedding-key
+  base-url: http://localhost:11434/api/v1
 
 # 默认自动测试不依赖本机 Redis；Redis 在线测试通过属性覆盖开启
 recommend:
