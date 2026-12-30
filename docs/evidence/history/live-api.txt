@@ -1,0 +1,43 @@
+============================================================
+# 历史回看接口联调（真实 MySQL + 运行中 jar :3200）
+# 测试数据：用户 e2e_hist_a / e2e_hist_b，会话 e2e-history-live（含 user、assistant(tool_calls 占位)、tool、assistant 最终回答 共 4 条），行程 e2e-plan-live
+# 说明：Authorization 头中的真实 Token 已省略；测试结束后已清理测试数据与账号
+============================================================
+
+### 1. 未登录访问会话历史消息（期望 401）
+{"success":false,"code":401,"message":"未登录或登录已过期","data":null,"error":null,"rawResponse":null}
+HTTP 401
+
+### 2. 其他登录用户访问该会话历史消息（期望 403）
+{"code":403,"data":null,"error":null,"message":"无权访问该会话","rawResponse":null,"success":false}
+HTTP 403
+
+### 3. 本人访问会话历史消息（期望 200，只返回 user / assistant 最终文本，共 2 条）
+{"code":200,"data":[{"content":"去杭州玩一天怎么安排","createdAt":"2026-12-30T22:37:01","id":1,"role":"user"},{"content":"推荐上午西湖、下午灵隐寺","createdAt":"2026-12-30T22:37:04","id":4,"role":"assistant"}],"error":null,"message":"成功","rawResponse":null,"success":true}
+HTTP 200
+
+### 4. 本人访问未发过消息的新 sessionId（期望 200，空列表）
+{"code":200,"data":[],"error":null,"message":"成功","rawResponse":null,"success":true}
+HTTP 200
+
+### 5. 未登录访问行程详情（期望 401）
+{"success":false,"code":401,"message":"未登录或登录已过期","data":null,"error":null,"rawResponse":null}
+HTTP 401
+
+### 6. 其他登录用户访问该行程（期望 404，不泄漏存在性）
+{"code":404,"data":null,"error":null,"message":"行程不存在或无权访问","rawResponse":null,"success":false}
+HTTP 404
+
+### 7. 本人访问行程详情（期望 200，返回与 /recommend 同结构的行程）
+{"code":200,"data":{"budgetBreakdown":null,"city":"杭州","dailyItinerary":[{"afternoon":{"description":null,"duration":null,"spot":"灵隐寺","ticket":null,"transportation":null},"date":null,"day":1,"evening":{"description":null,"duration":null,"spot":"河坊街","ticket":null,"transportation":null},"morning":{"description":null,"duration":null,"spot":"西湖","ticket":null,"transportation":null}}],"days":1,"error":null,"rawResponse":null,"success":true,"tips":["带伞"],"totalBudget":780.0,"warnings":null},"error":null,"message":"成功","rawResponse":null,"success":true}
+HTTP 200
+
+### 8. 本人访问不存在的行程（期望 404）
+{"code":404,"data":null,"error":null,"message":"行程不存在或无权访问","rawResponse":null,"success":false}
+HTTP 404
+
+### 清理校验（期望均为 0）
+chat_message(e2e-history-live)=0
+chat_session(e2e-history-live)=0
+trip_plan(e2e-plan-live)=0
+users(e2e_hist_a/b)=0

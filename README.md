@@ -1,10 +1,13 @@
 # AI 旅游助手
 
+[![CI](https://github.com/G-wab/ai_tourism_assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/G-wab/ai_tourism_assistant/actions/workflows/ci.yml)
+
 基于大模型的旅游行程规划与多轮对话应用：Spring Boot 4 后端 + Vue 3 / Vant 移动端 H5，支持结构化行程生成、Spring AI 流式对话与框架托管工具循环、Caffeine 缓存、百炼 Embedding 混合检索与 Function Calling 工具调用。
 
-> 当前状态（2026-12-29）：核心迁移、前端修复与最终验收已完成并合入 `main`；无版本标签（按要求不保留标签）。  
-> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、Redis 行程并发防重锁与接口限流、Spring Security + JWT 登录认证与用户数据隔离、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程。  
-> 验收：G2 结论已由负责人接受，负责人已完成人工浏览器验证；最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL 持久化（P0）、Redis 并发防重/限流（P1）与 Spring Security + JWT 认证已实施，证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)、[docs/evidence/redis/README.md](./docs/evidence/redis/README.md)、[docs/evidence/auth/README.md](./docs/evidence/auth/README.md)；P2 可选项方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（待实施）。  
+> 当前状态（2026-12-30）：核心迁移、前端修复、最终验收与历史回看闭环已完成并合入 `main`；无版本标签（按要求不保留标签）。  
+> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、Redis 行程并发防重锁与接口限流、Spring Security + JWT 登录认证与用户数据隔离、历史会话消息与历史行程只读回看（按用户隔离，他人行程统一 404）、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程，切换会话/刷新页面加载历史消息。
+> 仓库已配置 GitHub Actions CI（`.github/workflows/ci.yml`）：push / PR 自动执行后端 `mvn -B test`（H2，不依赖 MySQL/Redis/模型密钥）与前端 `npm ci && npm run build`。  
+> 验收：G2 结论已由负责人接受，负责人已完成人工浏览器验证；最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL 持久化（P0）、Redis 并发防重/限流（P1）、Spring Security + JWT 认证与历史回看闭环均已实施，证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)、[docs/evidence/redis/README.md](./docs/evidence/redis/README.md)、[docs/evidence/auth/README.md](./docs/evidence/auth/README.md)、[docs/evidence/history/README.md](./docs/evidence/history/README.md)；P2 可选项方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（待实施）。  
 > 迁移方案见 [项目开发文档-AI旅游助手v3.md](./项目开发文档-AI旅游助手v3.md)。
 
 
@@ -32,8 +35,8 @@ TravelController
 
 | 模块      | 职责                                                                                                   | 关键文件                                                                                                                               |
 | ------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 接口层     | 5 个 REST/SSE 接口、参数校验（`@Valid`）、统一返回 `Result<T>`                                                      | `controller/TravelController.java`、`common/`                                                                                       |
-| 行程生成    | Spring AI Structured Output + Caffeine 缓存 + 落库 `trip_plan`                                           | `service/TravelPlanner.java`、`service/TravelService.java`、`config/SpringAiConfig.java`                                             |
+| 接口层     | 7 个 REST/SSE 接口（含历史会话消息、历史行程只读回看）、参数校验（`@Valid`）、统一返回 `Result<T>`                      | `controller/TravelController.java`、`common/`                                                                                       |
+| 行程生成    | Spring AI Structured Output + Caffeine 缓存 + 落库 `trip_plan` + 按 planId 只读回看                                     | `service/TravelPlanner.java`、`service/TravelService.java`、`config/SpringAiConfig.java`                                             |
 | 异步与流式对话 | 线程池、SSE 流式输出、框架托管工具循环、工具调用记录落库                                                                       | `config/AsyncConfig.java`、`service/ChatStreamService.java`、`service/ChatHistoryAssembler.java`                                     |
 | 并发防重与限流 | Redis SET NX PX 同参数防重锁 + Lua token 释放；Lua 固定窗口限流（chat 按 sessionId、recommend 按 IP）；Redis 故障 fail-open | `config/RedisConfig.java`、`service/RecommendLockService.java`、`service/RateLimitService.java`、`common/GlobalExceptionHandler.java` |
 | 认证与权限 | Spring Security 过滤链、BCrypt 密码、JWT 签发/校验、401/403 统一 JSON、用户数据归属隔离 | `security/*`、`controller/AuthController.java`、`service/AuthService.java`、`common/GlobalExceptionHandler.java` |
@@ -148,19 +151,24 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 | GET  | `/api/travel/hello`     | 健康检查                                                                              |
 | POST | `/api/travel/recommend` | 同步生成结构化行程（Spring AI Structured Output + 缓存 + 落库）                                  |
 | POST | `/api/travel/chat`      | SSE 流式对话（`text/event-stream`），事件格式 `chunk` / `done` / `error`，`chunk` 仅输出模型最终回答文本 |
-| GET  | `/api/travel/plans`     | 最近 20 条行程（没有按 planId 回看单条行程的接口，已知限制）                                              |
-| GET  | `/api/travel/sessions`  | 最近 20 个会话                                                                         |
+| GET  | `/api/travel/plans`     | 当前用户最近 20 条行程列表                                                                   |
+| GET  | `/api/travel/plans/{planId}` | 单条历史行程只读回看：解析落库的 `plan_json`，返回与 `/recommend` 相同结构；不存在或属于他人统一返回 HTTP 404（避免遍历 planId 探测） |
+| GET  | `/api/travel/sessions`  | 当前用户最近 20 个会话                                                                         |
+| GET  | `/api/travel/sessions/{sessionId}/messages` | 会话历史消息只读回看：只返回 `user` / `assistant` 最终文本，过滤 `tool` 记录与工具调用占位消息；他人会话返回 HTTP 403，未落库的新 sessionId 返回空列表 |
+| POST | `/api/travel/auth/register` | 注册（用户名 3-30 位字母数字下划线，密码 6-64 位，BCrypt 存储） |
+| POST | `/api/travel/auth/login` | 登录，返回 JWT（HS256）与用户信息 |
+| GET  | `/api/travel/auth/me`   | 当前登录用户信息 |
 
-参数校验失败返回 HTTP 200 + 业务码 `code=400`（沿用 v2 契约）。除公开接口外需请求头 `Authorization: Bearer <token>`；未登录返回 HTTP 401 JSON，越权访问他人会话返回 HTTP 403。
+参数校验失败返回 HTTP 200 + 业务码 `code=400`（沿用 v2 契约）。除公开接口（`/hello`、`/auth/register`、`/auth/login`）外需请求头 `Authorization: Bearer <token>`；未登录返回 HTTP 401 JSON，越权访问他人会话返回 HTTP 403，他人行程统一返回 HTTP 404，历史会话/行程均按登录用户隔离。
 
 ---
 
 
 ## 4. 验证结果与踩坑记录
 
-- 自动测试：`mvn clean package` **BUILD SUCCESS**，**39 个用例中 35 通过、4 个在线用例默认跳过**（需环境变量开启）。最终验收见 [docs/回归记录.md](./docs/回归记录.md) 与 [docs/evidence/final/README.md](./docs/evidence/final/README.md)；阶段证据见 [docs/evidence/day1/README.md](./docs/evidence/day1/README.md)、[docs/evidence/day2/README.md](./docs/evidence/day2/README.md)。
+- 自动测试：`mvn clean package` **BUILD SUCCESS**，**43 个用例中 39 通过、4 个在线用例默认跳过**（需环境变量开启）。CI 配置见 `.github/workflows/ci.yml`（push / PR 自动执行后端 `mvn -B test` 与前端 `npm ci && npm run build`）。最终验收见 [docs/回归记录.md](./docs/回归记录.md) 与 [docs/evidence/final/README.md](./docs/evidence/final/README.md)；阶段证据见 [docs/evidence/day1/README.md](./docs/evidence/day1/README.md)、[docs/evidence/day2/README.md](./docs/evidence/day2/README.md)。
 - 百炼 Embedding：`qwen3.7-text-embedding` 真实调用成功，返回 **1024 维**向量；该 MaaS 地址只支持 DashScope 原生路径 `/services/embeddings/text-embedding/text-embedding`，调用 OpenAI 兼容的 `/embeddings` 返回 404，因此使用自建客户端适配。
-- 混合检索：启动预热 **27/27** 条成功；10 组同义查询对比，关键词路命中 0/10，混合路命中 **10/10**。
+- 混合检索：启动预热 **27/27** 条成功；**30 组**同义查询（覆盖北京/上海/成都/杭州/西安全部 27 条知识库）对比，关键词路命中 **0/30**，混合路命中 **30/30**。证据见 [docs/evidence/rag-eval-30.txt](./docs/evidence/rag-eval-30.txt)。
 - 流式对话（本地 Ollama，关闭思考模式）：
   - 第 1 轮普通回复：8.04s，SSE 分片正常、`done` 正常；
   - 第 2 轮工具调用：9.51s，调用 `search_attractions` 并仅流式输出最终回答，落库顺序为 assistant(tool_calls) → tool → assistant；
@@ -169,6 +177,7 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 - **MySQL 持久化（2026-12-30）**：运行环境已切换 MySQL，初始化脚本 4 表、27 条知识库与默认会话导入成功；真实生成行程 + 对话后重启后端，`trip_plan=1`、`chat_session=2`、`chat_message=2`、向量 27/27 均保持不变，`/plans` 与 `/sessions` 可查到重启前数据。证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)。
 - **Redis 防重与限流（2026-12-30）**：11 个同参数 `/recommend` 并发请求结果为 **1 个 200、9 个 409、1 个 429**，模型只调用 1 次、`trip_plan` 仅新增 1 条；`/chat` 超过阈值返回 HTTP 429；真实 Redis 在线测试 2/2 通过。证据见 [docs/evidence/redis/README.md](./docs/evidence/redis/README.md)。
 - **JWT 登录与用户隔离（2026-12-30）**：`Spring Security + JWT` 接入完成；未登录 `/plans`、`/chat` 均返回 401，注册/登录/`me`、Token 校验、行程与会话按用户隔离、跨用户会话访问 403 共 **15/15** 接口用例通过；真实对话调用 `save_trip_plan` 时行程归属当前用户；前端注册/登录/个人页/退出登录无头浏览器验证通过。证据见 [docs/evidence/auth/README.md](./docs/evidence/auth/README.md)。
+- **历史回看闭环（2026-12-30）**：新增 `GET /api/travel/sessions/{sessionId}/messages` 与 `GET /api/travel/plans/{planId}`；会话消息只返回 `user`/`assistant` 最终文本（过滤 `tool` 与工具调用占位消息），行程详情解析 `plan_json` 不再重复调用模型。`HistoryApiTest`（MockMvc 2 项）与 `UserIsolationTest` 新增 2 项覆盖 401/403/404/200 与过滤规则；真实 MySQL + 运行中 jar 联调 8 个场景全部符合预期（未登录 401、他人会话 403、本人 200 且只返回 2 条文本、他人行程 404、本人行程 200），测试数据已清理。证据见 [docs/evidence/history/README.md](./docs/evidence/history/README.md)、[docs/evidence/history/live-api.txt](./docs/evidence/history/live-api.txt)。
   - 带工具历史的下一轮：4.58s，直接根据上文回答美食与天气，未重复调用工具。
   - 检索问答 SSE：`帝都有哪些皇家建筑` 回答命中故宫博物院与天坛公园。
 - 前端联调：`npm run build` 成功；无头浏览器验证首页、详情缺参提示、带参详情生成、对话普通流式通过；对话页仅展示最终回答，不展示工具卡片与工具过程文案；`request.js` 已修复首帧预读丢失与跨分块行解析问题。
@@ -181,13 +190,13 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 
 ## 5. 当前已知限制
 
-- **持久化**：运行环境使用 MySQL（重启不丢数据）；自动测试使用 H2。`/plans` 只提供列表，前端点击历史行程会重新调用生成；启动应用前需先准备 MySQL（见 §2.2）。
-- **前端**：流式读取首帧与跨分块解析已修复、接口地址可通过 `VITE_API_BASE_URL` 配置；切换会话仍不加载历史消息。首页选城市→详情、对话流式/多轮、详情缺参提示与“我的”页面已由负责人于 2026-12-29 人工验证。
-- **安全**：已使用 Spring Security + JWT（BCrypt 密码、无状态认证、用户数据隔离）；但无刷新 Token / 服务端登出黑名单、角色只有 `USER`、无验证码/找回密码，CORS 仍允许任意来源且带凭证，仅适合本地演示。
+- **持久化**：运行环境使用 MySQL（重启不丢数据）；自动测试使用 H2。历史行程与历史会话都支持只读回看（按 `planId` 读取落库 JSON，不再重新调用模型）；启动应用前需先准备 MySQL（见 §2.2）。
+- **前端**：流式读取首帧与跨分块解析已修复、接口地址可通过 `VITE_API_BASE_URL` 配置；切换会话或刷新页面会加载该会话历史消息（仅 user/assistant 最终文本），在 AI 回复过程中切换会话会被提示拦截。首页选城市→详情、对话流式/多轮、详情缺参提示与“我的”页面已由负责人于 2026-12-29 人工验证；历史回看的前端改动已通过 `npm run build`，尚未做浏览器自动化验证（接口行为由 MockMvc 与真实联调覆盖）。
+- **安全**：已使用 Spring Security + JWT（BCrypt 密码、无状态认证、用户数据隔离）；他人会话返回 403、他人行程统一返回 404（不泄漏 planId 是否存在）；但无刷新 Token / 服务端登出黑名单、角色只有 `USER`、无验证码/找回密码，CORS 仍允许任意来源且带凭证，仅适合本地演示。
 - **输出字段**：`TravelRecommendVO` 的 `error`/`rawResponse` 字段会被 Structured Output schema 一并要求模型输出，后续可收敛。
 - **工具返回**：`AttractionKb.embedding` 已通过 `@JsonIgnore` 从工具 JSON 中排除，避免向量文本膨胀上下文。
 - **限流与防重**：`/chat` 按登录用户名、`/recommend` 按用户名 + remoteAddr 计数；IP 在反向代理下可能不准确；Redis 故障时锁/限流 fail-open（放行并记录 warn），仅适合本地演示/单实例部署。
-- **测试**：真实 LLM、Embedding 与 Redis 调用不纳入默认自动测试，在线验证通过环境变量开启；端到端证据为脚本手工触发。
+- **测试**：真实 LLM、Embedding 与 Redis 调用不纳入默认自动测试，在线验证通过环境变量开启；默认单测由 GitHub Actions 在 push / PR 时执行（仅单测与前端构建，无镜像构建、部署与监控告警）；端到端证据为脚本手工触发。
 
 ---
 
@@ -210,4 +219,5 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 - G2 评审结论已由项目负责人接受（2026-12-29），人工浏览器验证已完成，最终端到端与回归记录见 `docs/回归记录.md`、`docs/evidence/final/README.md`。
 - 按负责人决定，仓库不保留版本标签（`v2-final` 已从本地与远端删除，未创建新标签）；如需回滚到 v2 基线，可使用 Git 历史中的基线提交 `d982d1f`（`chore: import v2 baseline ...`）。
 - MySQL 持久化（P0）与 Redis 并发防重/限流（P1）已实施，见 §2.2、`docs/evidence/mysql/README.md` 与 `docs/evidence/redis/README.md`。
+- 历史回看闭环（P0）与 CI、RAG 评测扩充（P1）已实施（2026-12-30）：`GET /plans/{planId}`、`GET /sessions/{sessionId}/messages`、`.github/workflows/ci.yml`、`RagEvalLiveTest` 30 组；证据见 `docs/evidence/history/README.md`、`docs/evidence/rag-eval-30.txt`。
 - P2 可选增强（Redis 共享结果缓存支持多实例、Testcontainers、Flyway、Actuator 指标）尚未实施，评估见 `docs/MySQL与Redis改造方案.md`。
