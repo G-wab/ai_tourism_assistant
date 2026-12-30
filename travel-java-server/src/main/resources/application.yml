@@ -37,6 +37,14 @@ spring:
     type: caffeine
     caffeine:
       spec: maximumSize=500,expireAfterWrite=2h
+  # Redis 用于行程生成并发防重锁与接口限流（不存业务数据）；生产请通过环境变量覆盖密码
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: ${REDIS_TIMEOUT:2s}
 
 mybatis-plus:
   configuration:
@@ -65,3 +73,22 @@ chat:
   max-history: 8
   # 大模型读取超时（秒）：本地 qwen3:8b 生成完整行程 JSON 实测需 180s+，留足余量
   timeout-seconds: ${LLM_TIMEOUT_SECONDS:300}
+
+recommend:
+  lock:
+    enabled: ${RECOMMEND_LOCK_ENABLED:true}
+    # 锁 TTL 覆盖一次最长生成（AI 超时 300s + 余量）
+    ttl: ${RECOMMEND_LOCK_TTL:330s}
+    # 未获锁请求等待同参数结果的最长时间
+    wait-ms: ${RECOMMEND_LOCK_WAIT_MS:5000}
+
+rate-limit:
+  enabled: ${RATE_LIMIT_ENABLED:true}
+  chat:
+    # 每个会话窗口内最多请求次数
+    limit: ${RATE_LIMIT_CHAT_LIMIT:20}
+    window: ${RATE_LIMIT_CHAT_WINDOW:60s}
+  recommend:
+    # 每个客户端 IP 窗口内最多请求次数
+    limit: ${RATE_LIMIT_RECOMMEND_LIMIT:10}
+    window: ${RATE_LIMIT_RECOMMEND_WINDOW:60s}

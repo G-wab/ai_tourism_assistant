@@ -20,3 +20,10 @@ spring:
           temperature: 0
 embedding:
   enabled: false
+
+# 默认自动测试不依赖本机 Redis；Redis 在线测试通过属性覆盖开启
+recommend:
+  lock:
+    enabled: false
+rate-limit:
+  enabled: false

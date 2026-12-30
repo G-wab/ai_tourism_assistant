@@ -30,7 +30,9 @@ request.interceptors.response.use(
         return response.data.data
     },
     error => {
-        return Promise.reject(error)
+        const data = error && error.response && error.response.data
+        const message = (data && data.message) || (error && error.message) || '请求失败'
+        return Promise.reject(new Error(message))
     }
 )
 
@@ -97,7 +99,14 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
         })
 
         if (!response.ok) {
-            throw new Error(`请求失败：HTTP ${response.status}`)
+            let message = `请求失败：HTTP ${response.status}`
+            try {
+                const body = await response.json()
+                if (body && body.message) message = body.message
+            } catch (ignore) {
+                // 非 JSON 错误响应沿用 HTTP 状态提示
+            }
+            throw new Error(message)
         }
         if (!response.body) {
             throw new Error('当前浏览器不支持流式响应读取')

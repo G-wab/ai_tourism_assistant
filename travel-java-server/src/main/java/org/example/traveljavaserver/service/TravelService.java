@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.traveljavaserver.common.RecommendBusyException;
 import org.example.traveljavaserver.entity.ChatSession;
 import org.example.traveljavaserver.entity.TripPlan;
 import org.example.traveljavaserver.mapper.ChatSessionMapper;
 import org.example.traveljavaserver.mapper.TripPlanMapper;
 import org.example.traveljavaserver.vo.TravelRecommendVO;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -27,6 +30,8 @@ public class TravelService {
     private final ChatSessionMapper chatSessionMapper;
     private final TravelPlanner travelPlanner;
     private final ChatStreamService chatStreamService;
+    private final RecommendLockService recommendLockService;
+    private final CacheManager cacheManager;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
@@ -35,6 +40,43 @@ public class TravelService {
     @Cacheable(cacheNames = "trips", key = "#city + ':' + #days + ':' + #budget",
             unless = "#result == null || #result.success == false")
     public TravelRecommendVO recommend(String city, Integer days, Double budget) {
+        String cacheKey = cacheKey(city, days, budget);
+        RecommendLockService.LockHandle lock = recommendLockService.tryAcquire(cacheKey);
+
+        if (lock.result() == RecommendLockService.AcquireResult.BUSY) {
+            TravelRecommendVO cached = waitForCachedResult(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+            log.info("[recommend] busy, same params generating cacheKey={}", cacheKey);
+            throw new RecommendBusyException("同参数行程正在生成中，请稍后重试");
+        }
+
+        try {
+            // 获锁后二次检查缓存，覆盖“获锁前刚好有请求完成”的情况
+            if (lock.result() == RecommendLockService.AcquireResult.ACQUIRED) {
+                TravelRecommendVO cached = lookupCache(cacheKey);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+            TravelRecommendVO result = generateAndPersist(city, days, budget);
+            // 在释放锁之前写入缓存，避免等待方获锁后看不到结果而重复调用模型
+            if (lock.result() == RecommendLockService.AcquireResult.ACQUIRED && isValid(result)) {
+                Cache cache = cacheManager.getCache("trips");
+                if (cache != null) {
+                    cache.put(cacheKey, result);
+                }
+            }
+            return result;
+        } finally {
+            if (lock.result() == RecommendLockService.AcquireResult.ACQUIRED) {
+                recommendLockService.release(cacheKey, lock.token());
+            }
+        }
+    }
+
+    private TravelRecommendVO generateAndPersist(String city, Integer days, Double budget) {
         TravelRecommendVO result;
         try {
             result = travelPlanner.plan(city, days, budget);
@@ -47,6 +89,47 @@ public class TravelService {
         }
         persistPlan(city, days, budget, result);
         return result;
+    }
+
+    private String cacheKey(String city, Integer days, Double budget) {
+        return city + ":" + days + ":" + budget;
+    }
+
+    private boolean isValid(TravelRecommendVO result) {
+        return result != null && !Boolean.FALSE.equals(result.getSuccess());
+    }
+
+    private TravelRecommendVO lookupCache(String cacheKey) {
+        Cache cache = cacheManager.getCache("trips");
+        if (cache == null) {
+            return null;
+        }
+        Cache.ValueWrapper wrapper = cache.get(cacheKey);
+        if (wrapper == null) {
+            return null;
+        }
+        Object value = wrapper.get();
+        return value instanceof TravelRecommendVO vo && isValid(vo) ? vo : null;
+    }
+
+    private TravelRecommendVO waitForCachedResult(String cacheKey) {
+        long waitMs = Math.max(0L, recommendLockService.getWaitMs());
+        long deadline = System.currentTimeMillis() + waitMs;
+        while (true) {
+            TravelRecommendVO cached = lookupCache(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+            if (System.currentTimeMillis() >= deadline) {
+                return null;
+            }
+            try {
+                Thread.sleep(100L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
     }
 
     private void persistPlan(String city, Integer days, Double budget, TravelRecommendVO result) {
