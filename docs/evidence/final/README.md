@@ -3,7 +3,7 @@
 - 代码提交：`f1af960`（最终验收开始前；后续仅更新文档与个人页版本文案）
 - 环境：Windows / JDK 25 / Spring Boot 4.0.6 / Spring AI 2.0.1 / 本地 Ollama `qwen3:8b`（`reasoning_effort=none`）/ 百炼 `qwen3.7-text-embedding`
 - 服务：后端 `http://localhost:3200`，前端预览 `http://127.0.0.1:5173`，知识库预热 27/27
-- 说明：测试数据为内存 H2，每次重启清空；以下均来自同一持续运行的进程，原始日志见同目录文件
+- 说明：本次端到端验收基于迁移前的 H2 内存库（每次重启清空）；MySQL 持久化 P0 验收见 `docs/evidence/mysql/README.md`（2026-12-30）；以下均来自同一持续运行的进程，原始日志见同目录文件
 
 ## 1. 九类场景验收
 

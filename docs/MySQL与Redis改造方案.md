@@ -1,7 +1,19 @@
 # MySQL 与 Redis 改造设计方案（方案 B：持久化 + 缓存击穿防护 + 限流）
 
-> 状态：**设计待实施**（本文只定义改动计划，不代表代码已实现；当前仓库仍是 H2 + Caffeine）。
+> 状态：**P0（MySQL 持久化）已实施（2026-12-30）；P1（Redis 并发防重与限流）与 P2 仍为设计待实施**。当前运行环境为 MySQL，测试继续使用 H2；Caffeine 本地缓存保留；Redis 尚未引入。
 > 目标：将业务数据切换到 MySQL 8 实现真正持久化，并用 Redis 解决同参数并发重复触发行程生成（缓存击穿/模型重复调用）与对话/行程接口限流问题，形成可在简历与面试中讲清的工程化改造。
+
+---
+
+## 0. 实施进展
+
+| 阶段 | 状态 | 说明 |
+|---|---|---|
+| P0 MySQL 持久化 | **已完成（2026-12-30）** | 已加入 `mysql-connector-j`；`application.yml` 运行环境切 MySQL 且 `spring.sql.init.mode: never`；`application-test.yml` 保留 H2；新增 `docker-compose.yml`（仅 MySQL 服务）与 `docker/mysql/init/01-schema.sql`、`02-data.sql`（无 DROP，显式 utf8mb4）；`.env.example` 增加 MySQL 配置。验收见 `docs/evidence/mysql/README.md`：27 条知识库预热、生成行程 94.6s、对话成功，重启后库内计数与 `/plans`、`/sessions` 均保留。 |
+| P1 Redis 并发防重与限流 | 待实施 | 尚未引入 Redis 依赖、配置、锁服务、限流服务与对应测试；下文第 4 节为设计。 |
+| P2 可选增强 | 待实施 | 共享结果缓存、多实例、Testcontainers、Flyway、监控指标。 |
+
+> 实施偏差说明：当前 `docker-compose.yml` 仅包含 MySQL（P1 再加入 Redis 服务）；本机 Docker 守护进程未运行，P0 的实际验证使用 MySQL 9.6 隔离实例（3307）和同一份初始化脚本完成，与面向的 MySQL 8.0 在所用语法上兼容。`EmbeddingWarmUp` 仍会在每次启动时更新全部 27 条向量（未做“已有值跳过”的优化）。
 
 ---
 

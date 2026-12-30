@@ -4,7 +4,7 @@
 
 > 当前状态（2026-12-29）：核心迁移、前端修复与最终验收已完成并合入 `main`；无版本标签（按要求不保留标签）。
 > 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程。
-> 验收：G2 结论已由负责人接受，负责人已完成人工浏览器验证；最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL/Redis 方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（设计待实施）。
+> 验收：G2 结论已由负责人接受，负责人已完成人工浏览器验证；最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL 持久化（P0）已实施，证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)；Redis 并发防重与限流（P1/P2）方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（设计待实施）。
 > 迁移方案见 [项目开发文档-AI旅游助手v3.md](./项目开发文档-AI旅游助手v3.md)。
 
 ---
@@ -35,7 +35,7 @@ TravelController
 | 异步与流式对话 | 线程池、SSE 流式输出、框架托管工具循环、工具调用记录落库 | `config/AsyncConfig.java`、`service/ChatStreamService.java`、`service/ChatHistoryAssembler.java` |
 | 混合检索 | 本地关键词 LIKE + 百炼向量余弦 + RRF 融合，启动预热 27 条知识库 | `service/RagService.java`、`service/DashScopeEmbeddingClient.java`、`service/EmbeddingWarmUp.java` |
 | 工具 | `@Tool` 注解工具：景点检索 / 模拟天气 / 保存行程 | `tool/*.java` |
-| 持久化 | H2 内存库（启动重建）+ MyBatis-Plus：会话、消息、行程 | `entity/*`、`mapper/*`、`resources/db/` |
+| 持久化 | MySQL 8（`docker/mysql/init` 首次初始化）+ MyBatis-Plus：会话、消息、行程；默认测试用 H2 | `entity/*`、`mapper/*`、`docker/mysql/init/`、`resources/db/`（测试） |
 | H5 前端 | 首页 / 行程详情 / 对话 / 我的 四个页面 | `travel-h5-java/src/views/*` |
 
 旧版 `LLMutils`、`Tool`、`ToolRegistry` 及相关旧方法已删除，仓库中不再保留手写协议实现；协议细节可通过 Git 历史中的 v2 基线提交对比（面试讲解时可对照该提交）。
@@ -55,7 +55,7 @@ TravelController
 
 ## 2. 快速开始
 
-**前置**：JDK 17+（本地验证 JDK 25）、Maven 3.9+、Node 18+、本地 Ollama `qwen3:8b` 或任意 OpenAI 兼容对话模型、阿里云百炼 Embedding API Key。
+**前置**：JDK 17+（本地验证 JDK 25）、Maven 3.9+、Node 18+、MySQL 8+（或 Docker Compose）、本地 Ollama `qwen3:8b` 或任意 OpenAI 兼容对话模型、阿里云百炼 Embedding API Key。
 
 ### 2.1 配置密钥
 
@@ -71,11 +71,24 @@ cp .env.example .env
 # EMBEDDING_API_KEY=<你的百炼 API Key>
 # EMBEDDING_BASE_URL=https://llm-fpp8erolernmf7lu.cn-beijing.maas.aliyuncs.com/api/v1
 # EMBEDDING_MODEL=qwen3.7-text-embedding
+# MYSQL_HOST=localhost / MYSQL_PORT=3306 / MYSQL_DB=travel_assistant
+# MYSQL_USER=travel / MYSQL_PASSWORD=travel_pass
+# MYSQL_ROOT_PASSWORD=root_pass（仅 docker compose 初始化使用）
 ```
 
 `application.yml` 通过 `spring.config.import: optional:file:./.env[.properties]` 读取该文件，`.env` 已被 `.gitignore` 忽略，**禁止提交**。环境变量与 `.env` 同名时优先使用环境变量；也可不建 `.env`，全部通过环境变量注入。
 
-### 2.2 启动后端
+### 2.2 准备 MySQL 数据库
+
+```bash
+# 仓库根目录执行；首次启动会创建数据卷并执行 docker/mysql/init 下的脚本
+docker compose up -d mysql
+docker compose ps   # 等待 mysql 健康
+```
+
+如需连接已有 MySQL，在 `travel-java-server/.env` 中设置 `MYSQL_HOST/PORT/DB/USER/PASSWORD`，并手动执行 `docker/mysql/init/01-schema.sql`、`02-data.sql` 完成首次初始化。**运行环境 `spring.sql.init.mode=never`**，不会在每次启动时清空或重复导入数据；`01-schema.sql` 不含 `DROP TABLE`。
+
+### 2.3 启动后端
 
 ```bash
 cd travel-java-server
@@ -98,10 +111,13 @@ java -jar target/travel-java-server-0.0.1-SNAPSHOT.jar
 | `EMBEDDING_MODEL` | `qwen3.7-text-embedding` | 百炼向量模型 |
 | `EMBEDDING_ENABLED` | `true` | 关闭后跳过预热与向量路，仅用关键词检索 |
 | `EMBEDDING_TIMEOUT_SECONDS` | `30` | 单次 Embedding 请求超时 |
+| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_DB` | `localhost` / `3306` / `travel_assistant` | 运行环境 MySQL 连接（默认值匹配 `docker-compose.yml`） |
+| `MYSQL_USER` / `MYSQL_PASSWORD` | `travel` / `travel_pass` | 应用数据库账号；生产/已有 MySQL 请改为自己的账号 |
+| `MYSQL_ROOT_PASSWORD` | `root_pass` | 仅 `docker compose` 初始化 MySQL 容器时使用 |
 
 其他配置：`spring.cache.caffeine.spec=maximumSize=500,expireAfterWrite=2h`、`rag.top-k=3`、`chat.max-history=8`、`chat.timeout-seconds=300`。
 
-### 2.3 启动前端
+### 2.4 启动前端
 
 ```bash
 cd travel-h5-java
@@ -137,6 +153,7 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
   - 第 2 轮工具调用：9.51s，调用 `search_attractions` 并仅流式输出最终回答，落库顺序为 assistant(tool_calls) → tool → assistant；
   - 第 3 轮历史对话：3.46s，携带工具消息的历史经转换后被模型正常接受。
   - 线程归属：流式开始、工具执行与流式完成日志线程均为 `chat-` 前缀；同轮多工具在最终代码上连续 20 次全部同时执行 `search_attractions` 与 `get_weather`，无解析失败、无工具过程泄漏。
+- **MySQL 持久化（2026-12-30）**：运行环境已切换 MySQL，初始化脚本 4 表、27 条知识库与默认会话导入成功；真实生成行程 + 对话后重启后端，`trip_plan=1`、`chat_session=2`、`chat_message=2`、向量 27/27 均保持不变，`/plans` 与 `/sessions` 可查到重启前数据。证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)。
   - 带工具历史的下一轮：4.58s，直接根据上文回答美食与天气，未重复调用工具。
   - 检索问答 SSE：`帝都有哪些皇家建筑` 回答命中故宫博物院与天坛公园。
 - 前端联调：`npm run build` 成功；无头浏览器验证首页、详情缺参提示、带参详情生成、对话普通流式通过；对话页仅展示最终回答，不展示工具卡片与工具过程文案；`request.js` 已修复首帧预读丢失与跨分块行解析问题。
@@ -149,7 +166,7 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 
 ## 5. 当前已知限制
 
-- **持久化**：H2 内存库，重启数据清空；`/plans` 只提供列表，前端点击历史行程会重新调用生成。
+- **持久化**：运行环境使用 MySQL（重启不丢数据）；自动测试使用 H2。`/plans` 只提供列表，前端点击历史行程会重新调用生成；启动应用前需先准备 MySQL（见 §2.2）。
 - **前端**：流式读取首帧与跨分块解析已修复、接口地址可通过 `VITE_API_BASE_URL` 配置；切换会话仍不加载历史消息。首页选城市→详情、对话流式/多轮、详情缺参提示与“我的”页面已由负责人于 2026-12-29 人工验证。
 - **安全**：无鉴权、用户固定为 `guest`、CORS 允许任意来源且带凭证、H2 控制台开启；仅适合本地演示。
 - **输出字段**：`TravelRecommendVO` 的 `error`/`rawResponse` 字段会被 Structured Output schema 一并要求模型输出，后续可收敛。
@@ -176,4 +193,4 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 
 - G2 评审结论已由项目负责人接受（2026-12-29），人工浏览器验证已完成，最终端到端与回归记录见 `docs/回归记录.md`、`docs/evidence/final/README.md`。
 - 按负责人决定，仓库不保留版本标签（`v2-final` 已从本地与远端删除，未创建新标签）；如需回滚到 v2 基线，可使用 Git 历史中的基线提交 `d982d1f`（`chore: import v2 baseline ...`）。
-- 后续可选改造：MySQL 持久化 + Redis 并发防重与限流，详见 `docs/MySQL与Redis改造方案.md`（当前为设计，尚未实现）。
+- MySQL 持久化（方案 P0）已实施，见 §2.2 与 `docs/evidence/mysql/README.md`；Redis 并发防重与限流（P1/P2）仍为设计，详见 `docs/MySQL与Redis改造方案.md`。

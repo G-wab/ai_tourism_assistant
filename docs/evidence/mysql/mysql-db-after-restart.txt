@@ -1,0 +1,5 @@
+kb	27
+kb_embedded	27
+sessions	2
+trips	1
+messages	2
