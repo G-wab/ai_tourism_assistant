@@ -2,6 +2,12 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
     {
+        path: '/login',
+        name: 'Login',
+        meta: { public: true },
+        component: () => import('../views/Login.vue')
+    },
+    {
         path: '/',
         name: 'Home',
         component: () => import('../views/Home.vue')
@@ -26,6 +32,17 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(),
     routes
+})
+
+router.beforeEach((to) => {
+    const token = localStorage.getItem('token')
+    if (!to.meta.public && !token) {
+        return { path: '/login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} }
+    }
+    if (to.path === '/login' && token) {
+        return '/'
+    }
+    return true
 })
 
 export default router

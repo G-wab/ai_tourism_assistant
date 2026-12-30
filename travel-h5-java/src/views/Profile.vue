@@ -42,6 +42,7 @@
       <van-cell-group>
         <van-cell title="关于我们" is-link @click="aboutDialogVisible = true" />
         <van-cell title="版本信息" value="v3.0" />
+        <van-cell title="退出登录" is-link icon="logout" @click="logout" />
       </van-cell-group>
     </div>
 
@@ -59,12 +60,18 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { get } from '../utils/request'
+import { get, clearAuth } from '../utils/request'
 import { showToast } from 'vant'
 
 const userAvatar = 'https://img.yzcdn.cn/vant/cat.jpeg'
-const userName = '游客'
 const router = useRouter()
+let storedUser = {}
+try {
+    storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+} catch (e) {
+    storedUser = {}
+}
+const userName = ref(storedUser.nickname || storedUser.username || '用户')
 const trips = ref([])
 const aboutDialogVisible = ref(false)
 
@@ -88,6 +95,12 @@ const loadTrips = async () => {
     } catch (e) {
         showToast('历史行程加载失败')
     }
+}
+
+const logout = () => {
+    clearAuth()
+    showToast('已退出登录')
+    router.replace('/login')
 }
 
 onMounted(loadTrips)

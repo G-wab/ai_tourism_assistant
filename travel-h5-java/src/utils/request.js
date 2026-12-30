@@ -3,6 +3,23 @@ import axios from 'axios'
 // 后端服务地址：可通过前端环境变量 VITE_API_BASE_URL 覆盖，未设置时使用本地默认地址
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3200/api/travel'
 
+const TOKEN_KEY = 'token'
+const USER_KEY = 'user'
+
+export const getToken = () => localStorage.getItem(TOKEN_KEY) || ''
+
+export const clearAuth = () => {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+    localStorage.removeItem('sessionId')
+}
+
+const redirectToLoginIfNeeded = () => {
+    if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+    }
+}
+
 // 创建axios的实例
 const request = axios.create({
     baseURL: BASE_URL,
@@ -17,6 +34,10 @@ const request = axios.create({
 // 封装拦截器
 request.interceptors.request.use(
     config => {
+        const token = getToken()
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`
+        }
         return config
     },
     error => {
@@ -30,6 +51,10 @@ request.interceptors.response.use(
         return response.data.data
     },
     error => {
+        if (error && error.response && error.response.status === 401) {
+            clearAuth()
+            redirectToLoginIfNeeded()
+        }
         const data = error && error.response && error.response.data
         const message = (data && data.message) || (error && error.message) || '请求失败'
         return Promise.reject(new Error(message))
@@ -89,14 +114,22 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
     }
 
     try {
+        const headers = { 'Content-Type': 'application/json' }
+        const token = getToken()
+        if (token) {
+            headers.Authorization = `Bearer ${token}`
+        }
         const response = await fetch(`${BASE_URL}/${url}`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
+            headers,
             body: JSON.stringify(data),
             signal: controller.signal
         })
+
+        if (response.status === 401) {
+            clearAuth()
+            redirectToLoginIfNeeded()
+        }
 
         if (!response.ok) {
             let message = `请求失败：HTTP ${response.status}`
