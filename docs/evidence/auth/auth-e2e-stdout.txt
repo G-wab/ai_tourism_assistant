@@ -1,0 +1,16 @@
+PASS unauthenticated /plans -> 401 | HTTP 401 code=401 msg=未登录或登录已过期
+PASS unauthenticated /chat -> 401 | HTTP 401 code=401 msg=未登录或登录已过期
+PASS /hello public -> 200 | HTTP 200
+PASS register alice -> 200 | HTTP 200 user=alice_8bf0fb
+PASS duplicate register -> 409 | HTTP 409 msg=用户名已存在
+PASS wrong password -> 401 | HTTP 401 msg=用户名或密码错误
+PASS login alice -> JWT | HTTP 200 token_len=212 expiresIn=86400
+PASS GET /auth/me with token | HTTP 200 username=alice_8bf0fb
+PASS invalid token -> 401 | HTTP 401 msg=未登录或登录已过期
+PASS login bob -> JWT | HTTP 200
+PASS alice /recommend -> 200 | HTTP 200 time=74.81s city=杭州
+PASS plans isolated by user | alice_plans=1 bob_plans=0
+PASS alice /chat SSE -> done | HTTP 200 time=1.073s done=True
+PASS bob using alice session -> 403 | HTTP 403 msg=无权访问该会话
+PASS sessions isolated by user | alice_sessions=['auth-chat-8bf0fb'] bob_sessions=0
+SUMMARY 15/15

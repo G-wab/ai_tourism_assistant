@@ -1,6 +1,6 @@
 # MySQL 与 Redis 改造设计方案（方案 B：持久化 + 缓存击穿防护 + 限流）
 
-> 状态：**P0（MySQL 持久化）与 P1（Redis 并发防重与限流）已实施并验收（2026-12-30）；P2 仍为可选设计待实施**。运行环境为 MySQL + Redis，测试继续使用 H2 并默认关闭 Redis 功能；Caffeine 本地缓存保留。
+> 状态：**P0（MySQL 持久化）、P1（Redis 并发防重与限流）与后续补充的 JWT 认证已实施并验收（2026-12-30）；P2 仍为可选设计待实施**。运行环境为 MySQL + Redis，测试继续使用 H2 并默认关闭 Redis 功能；Caffeine 本地缓存保留。
 > 目标：将业务数据切换到 MySQL 8 实现真正持久化，并用 Redis 解决同参数并发重复触发行程生成（缓存击穿/模型重复调用）与对话/行程接口限流问题，形成可在简历与面试中讲清的工程化改造。
 
 ---
@@ -11,6 +11,7 @@
 |---|---|---|
 | P0 MySQL 持久化 | **已完成（2026-12-30）** | 已加入 `mysql-connector-j`；`application.yml` 运行环境切 MySQL 且 `spring.sql.init.mode: never`；`application-test.yml` 保留 H2；新增 `docker-compose.yml`（仅 MySQL 服务）与 `docker/mysql/init/01-schema.sql`、`02-data.sql`（无 DROP，显式 utf8mb4）；`.env.example` 增加 MySQL 配置。验收见 `docs/evidence/mysql/README.md`：27 条知识库预热、生成行程 94.6s、对话成功，重启后库内计数与 `/plans`、`/sessions` 均保留。 |
 | P1 Redis 并发防重与限流 | **已完成（2026-12-30）** | 已引入 `spring-boot-starter-data-redis`；`RedisConfig` 定义解锁/限流 Lua 脚本；`RecommendLockService`（SET NX PX + token 校验释放）接入 `TravelService.recommend()`，未获锁请求等待 5s（验收时设 1s）后返回 HTTP 409；`RateLimitService` 固定窗口限流接入 `TravelController`（`/chat` 按 sessionId、`/recommend` 按 remoteAddr），超限返回 HTTP 429；Redis 故障 fail-open；前端 `request.js` 提取后端错误信息；`docker-compose.yml` 已加入 `redis:7` 服务；测试新增 `RedisFallbackTest`（默认通过）与 `RedisFeaturesLiveTest`（在线通过）。验收见 `docs/evidence/redis/README.md`。 |
+| 附加：Spring Security + JWT 认证（原第 5 项问题） | **已完成（2026-12-30）** | 新增 `users` 表、注册/登录/me 接口、JWT 签发与校验、Security 过滤链、401/403 统一 JSON；行程/会话/工具保存均归属当前用户，`/chat` 限流按登录用户、`/recommend` 按用户+IP；前端新增登录/注册页与路由守卫。验收见 `docs/evidence/auth/README.md`。 |
 | P2 可选增强 | 待实施 | 共享结果缓存、多实例、Testcontainers、Flyway、监控指标（本次不实施）。 |
 
 > 实施偏差说明：`RedisConfig` 目前仅定义 Lua 脚本 Bean，未创建 JSON 序列化 `RedisTemplate`（P2 做共享结果缓存时再补）；`docker-compose.yml` 已包含 MySQL 8.0 与 Redis 7；本机 Docker 守护进程未运行，P0 使用 MySQL 9.6 隔离实例（3307）验证，P1 使用本机 Redis 3.2.100（DB5）+ 隔离 MySQL 验证。P1 忙碌返回业务码/HTTP 409（设计文案未指定具体码），限流返回 HTTP 429；`clientIp` 仅取 `remoteAddr`，不信任 `X-Forwarded-For`。`EmbeddingWarmUp` 仍会在每次启动时更新全部 27 条向量（未做“已有值跳过”的优化）。
@@ -25,7 +26,7 @@
 | `spring.sql.init.mode: always` + `schema.sql` 含 `DROP TABLE IF EXISTS` | `application.yml`、`resources/db/schema.sql` | 若直接换 MySQL 会在每次启动清空全部数据 |
 | `@Cacheable("trips")` + Caffeine | `TravelService.recommend()`、`application.yml` | 单机本地缓存；同一参数并发未命中时会同时触发多次长耗时模型调用（实测单次 100s 左右） |
 | `/chat`、`/recommend` 无频率限制 | `TravelController` | 接口可被重复提交/刷调用，导致本地模型排队或云端 Token 成本失控 |
-| 无用户鉴权，固定 `guest` | 全局 | 限流键只能使用 `sessionId` / 客户端 IP，需在文档中如实说明 |
+| 无用户鉴权，固定 `guest`（改造前） | 全局 | 限流键只能使用 `sessionId` / 客户端 IP；**已于 2026-12-30 通过 Spring Security + JWT 解决，见 `docs/evidence/auth/README.md`** |
 
 当前已实现且应保持不变：Controller 接口契约、统一 `Result<T>`、SSE 事件格式 `chunk/done/error`、行程完整性校验、多轮工具配对、混合 RAG、默认测试使用 H2。
 
