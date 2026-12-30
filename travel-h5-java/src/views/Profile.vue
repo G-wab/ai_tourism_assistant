@@ -82,10 +82,10 @@ const formatTime = (iso) => {
 }
 
 const viewTrip = (trip) => {
-    // 简化处理：跳到 detail 页面时重新生成（或后续可加只读视图）
+    // 历史行程只读回看：按 planId 直接读取落库结果，不再重新调用模型生成
     router.push({
         path: '/detail',
-        query: { city: trip.city, days: trip.days, budget: trip.budget }
+        query: { planId: trip.planId }
     })
 }
 

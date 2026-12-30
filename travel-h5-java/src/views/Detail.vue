@@ -11,7 +11,7 @@
             </div>
             <div v-else-if="errorMsg">
                 <van-empty :description="errorMsg">
-                    <van-button type="primary" @click="fetchTripData">重试</van-button>
+                    <van-button type="primary" @click="loadData">重试</van-button>
                 </van-empty>
             </div>
             <template v-else-if="tripData && tripData.success !== false">
@@ -72,7 +72,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { post } from '../utils/request'
+import { get, post } from '../utils/request'
 import SpotItem from '../components/SpotItem.vue'
 import BudgetTable from '../components/BudgetTable.vue'
 
@@ -83,6 +83,7 @@ const isLoading = ref(true)
 const errorMsg = ref('')
 const tripData = ref(null)
 const activeDays = ref([])
+const planId = ref('')
 
 const formData = reactive({
     city: '',
@@ -125,7 +126,41 @@ const fetchTripData = async () => {
     }
 }
 
+// 历史行程只读回看：直接读取已落库的行程 JSON，不调用模型；仅能查看本人行程
+const fetchPlanData = async (id) => {
+    isLoading.value = true
+    errorMsg.value = ''
+    try {
+        const res = await get(`plans/${encodeURIComponent(id)}`)
+        const hasItinerary = res && Array.isArray(res.dailyItinerary) && res.dailyItinerary.length > 0
+        if (res && res.success !== false && hasItinerary) {
+            tripData.value = res
+            formData.city = res.city || formData.city
+            formData.days = res.days || formData.days
+            formData.budget = res.totalBudget || formData.budget
+        } else {
+            errorMsg.value = '未找到有效的行程内容，请返回重新生成'
+        }
+    } catch (e) {
+        errorMsg.value = e.message || '行程加载失败'
+    } finally {
+        isLoading.value = false
+    }
+}
+
+const loadData = () => {
+    if (planId.value) {
+        return fetchPlanData(planId.value)
+    }
+    return fetchTripData()
+}
+
 onMounted(() => {
+    planId.value = route.query.planId || ''
+    if (planId.value) {
+        fetchPlanData(planId.value)
+        return
+    }
     formData.city = route.query.city
     formData.budget = Number(route.query.budget)
     formData.days = Number(route.query.days)

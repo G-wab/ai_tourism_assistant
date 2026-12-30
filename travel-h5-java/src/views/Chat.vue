@@ -111,12 +111,30 @@ const newSession = () => {
     showToast('已开启新会话')
 }
 
+const loadMessages = async (sid) => {
+    try {
+        const list = (await get(`sessions/${encodeURIComponent(sid)}/messages`)) || []
+        messages.value = list.map((m) => ({
+            id: m.id,
+            role: m.role === 'user' ? 'user' : 'ai',
+            content: m.content || '',
+            timestamp: m.createdAt
+        }))
+        scrollToBottom()
+    } catch (e) {
+        messages.value = []
+    }
+}
+
 const switchSession = async (sid) => {
+    if (isStreaming.value) {
+        showToast('AI 回复中，请稍后再切换')
+        return
+    }
     sessionId.value = sid
     localStorage.setItem('sessionId', sid)
     showHistory.value = false
-    // 简化：切换会话时只清空本地展示
-    messages.value = []
+    await loadMessages(sid)
     showToast('已切换会话')
 }
 
@@ -173,6 +191,8 @@ const fetchAIResponse = (userMsg) => {
 
 onMounted(() => {
     loadSessions()
+    // 先取该会话历史消息（从未发过消息的客户端 sessionId 会返回空列表）
+    loadMessages(sessionId.value)
     if (route.query.scene === 'detail' && route.query.city) {
         inputMessage.value = `我想了解一下${route.query.city}的旅游景点`
     }
