@@ -1,6 +1,6 @@
 # MySQL 与 Redis 改造设计方案（方案 B：持久化 + 缓存击穿防护 + 限流）
 
-> 状态：**P0（MySQL 持久化）已实施（2026-12-30）；P1（Redis 并发防重与限流）与 P2 仍为设计待实施**。当前运行环境为 MySQL，测试继续使用 H2；Caffeine 本地缓存保留；Redis 尚未引入。
+> 状态：**P0（MySQL 持久化）与 P1（Redis 并发防重与限流）已实施并验收（2026-12-30）；P2 仍为可选设计待实施**。运行环境为 MySQL + Redis，测试继续使用 H2 并默认关闭 Redis 功能；Caffeine 本地缓存保留。
 > 目标：将业务数据切换到 MySQL 8 实现真正持久化，并用 Redis 解决同参数并发重复触发行程生成（缓存击穿/模型重复调用）与对话/行程接口限流问题，形成可在简历与面试中讲清的工程化改造。
 
 ---
@@ -10,10 +10,10 @@
 | 阶段 | 状态 | 说明 |
 |---|---|---|
 | P0 MySQL 持久化 | **已完成（2026-12-30）** | 已加入 `mysql-connector-j`；`application.yml` 运行环境切 MySQL 且 `spring.sql.init.mode: never`；`application-test.yml` 保留 H2；新增 `docker-compose.yml`（仅 MySQL 服务）与 `docker/mysql/init/01-schema.sql`、`02-data.sql`（无 DROP，显式 utf8mb4）；`.env.example` 增加 MySQL 配置。验收见 `docs/evidence/mysql/README.md`：27 条知识库预热、生成行程 94.6s、对话成功，重启后库内计数与 `/plans`、`/sessions` 均保留。 |
-| P1 Redis 并发防重与限流 | 待实施 | 尚未引入 Redis 依赖、配置、锁服务、限流服务与对应测试；下文第 4 节为设计。 |
-| P2 可选增强 | 待实施 | 共享结果缓存、多实例、Testcontainers、Flyway、监控指标。 |
+| P1 Redis 并发防重与限流 | **已完成（2026-12-30）** | 已引入 `spring-boot-starter-data-redis`；`RedisConfig` 定义解锁/限流 Lua 脚本；`RecommendLockService`（SET NX PX + token 校验释放）接入 `TravelService.recommend()`，未获锁请求等待 5s（验收时设 1s）后返回 HTTP 409；`RateLimitService` 固定窗口限流接入 `TravelController`（`/chat` 按 sessionId、`/recommend` 按 remoteAddr），超限返回 HTTP 429；Redis 故障 fail-open；前端 `request.js` 提取后端错误信息；`docker-compose.yml` 已加入 `redis:7` 服务；测试新增 `RedisFallbackTest`（默认通过）与 `RedisFeaturesLiveTest`（在线通过）。验收见 `docs/evidence/redis/README.md`。 |
+| P2 可选增强 | 待实施 | 共享结果缓存、多实例、Testcontainers、Flyway、监控指标（本次不实施）。 |
 
-> 实施偏差说明：当前 `docker-compose.yml` 仅包含 MySQL（P1 再加入 Redis 服务）；本机 Docker 守护进程未运行，P0 的实际验证使用 MySQL 9.6 隔离实例（3307）和同一份初始化脚本完成，与面向的 MySQL 8.0 在所用语法上兼容。`EmbeddingWarmUp` 仍会在每次启动时更新全部 27 条向量（未做“已有值跳过”的优化）。
+> 实施偏差说明：`RedisConfig` 目前仅定义 Lua 脚本 Bean，未创建 JSON 序列化 `RedisTemplate`（P2 做共享结果缓存时再补）；`docker-compose.yml` 已包含 MySQL 8.0 与 Redis 7；本机 Docker 守护进程未运行，P0 使用 MySQL 9.6 隔离实例（3307）验证，P1 使用本机 Redis 3.2.100（DB5）+ 隔离 MySQL 验证。P1 忙碌返回业务码/HTTP 409（设计文案未指定具体码），限流返回 HTTP 429；`clientIp` 仅取 `remoteAddr`，不信任 `X-Forwarded-For`。`EmbeddingWarmUp` 仍会在每次启动时更新全部 27 条向量（未做“已有值跳过”的优化）。
 
 ---
 
@@ -97,7 +97,7 @@ TravelController
 |---|---|---|
 | `pom.xml` | 新增 `spring-boot-starter-data-redis`（Lettuce 客户端，默认连接池可选） | P1 |
 | 新增 `config/RedisConfig.java` | 定义 `StringRedisTemplate`（Lua 脚本与简单键值）与 `RedisTemplate<String,Object>`（JSON 序列化，如后续扩展共享结果缓存）；统一 key 前缀 `travel:` | P1 |
-| `application.yml` | 增加 `spring.data.redis.host/port/password/timeout`，均支持环境变量注入；增加业务配置：`recommend.lock.wait-ms: 5000`、`recommend.lock.ttl: 330s`、`rate-limit.chat.limit: 20`、`rate-limit.chat.window: 60s`、`rate-limit.recommend.limit: 10`、`rate-limit.recommend.window: 60s` | P1 |
+| `application.yml` | 已增加 `spring.data.redis.host/port/password/database/timeout`（均可环境变量覆盖）；业务配置 `recommend.lock.wait-ms: 5000`、`recommend.lock.ttl: 330s`、`rate-limit.chat.limit: 20`、`rate-limit.chat.window: 60s`、`rate-limit.recommend.limit: 10`、`rate-limit.recommend.window: 60s` | P1（已完成） |
 
 ### 4.2 功能一：行程生成并发防重（缓存击穿/重复生成）
 

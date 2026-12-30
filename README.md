@@ -3,8 +3,8 @@
 基于大模型的旅游行程规划与多轮对话应用：Spring Boot 4 后端 + Vue 3 / Vant 移动端 H5，支持结构化行程生成、Spring AI 流式对话与框架托管工具循环、Caffeine 缓存、百炼 Embedding 混合检索与 Function Calling 工具调用。
 
 > 当前状态（2026-12-29）：核心迁移、前端修复与最终验收已完成并合入 `main`；无版本标签（按要求不保留标签）。
-> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程。
-> 验收：G2 结论已由负责人接受，负责人已完成人工浏览器验证；最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL 持久化（P0）已实施，证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)；Redis 并发防重与限流（P1/P2）方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（设计待实施）。
+> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、Redis 行程并发防重锁与接口限流、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程。
+> 验收：G2 结论已由负责人接受，负责人已完成人工浏览器验证；最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL 持久化（P0）与 Redis 并发防重/限流（P1）已实施，证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)、[docs/evidence/redis/README.md](./docs/evidence/redis/README.md)；P2 可选项方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（待实施）。
 > 迁移方案见 [项目开发文档-AI旅游助手v3.md](./项目开发文档-AI旅游助手v3.md)。
 
 ---
@@ -33,6 +33,7 @@ TravelController
 | 接口层 | 5 个 REST/SSE 接口、参数校验（`@Valid`）、统一返回 `Result<T>` | `controller/TravelController.java`、`common/` |
 | 行程生成 | Spring AI Structured Output + Caffeine 缓存 + 落库 `trip_plan` | `service/TravelPlanner.java`、`service/TravelService.java`、`config/SpringAiConfig.java` |
 | 异步与流式对话 | 线程池、SSE 流式输出、框架托管工具循环、工具调用记录落库 | `config/AsyncConfig.java`、`service/ChatStreamService.java`、`service/ChatHistoryAssembler.java` |
+| 并发防重与限流 | Redis SET NX PX 同参数防重锁 + Lua token 释放；Lua 固定窗口限流（chat 按 sessionId、recommend 按 IP）；Redis 故障 fail-open | `config/RedisConfig.java`、`service/RecommendLockService.java`、`service/RateLimitService.java`、`common/GlobalExceptionHandler.java` |
 | 混合检索 | 本地关键词 LIKE + 百炼向量余弦 + RRF 融合，启动预热 27 条知识库 | `service/RagService.java`、`service/DashScopeEmbeddingClient.java`、`service/EmbeddingWarmUp.java` |
 | 工具 | `@Tool` 注解工具：景点检索 / 模拟天气 / 保存行程 | `tool/*.java` |
 | 持久化 | MySQL 8（`docker/mysql/init` 首次初始化）+ MyBatis-Plus：会话、消息、行程；默认测试用 H2 | `entity/*`、`mapper/*`、`docker/mysql/init/`、`resources/db/`（测试） |
@@ -42,7 +43,7 @@ TravelController
 
 ### 1.1 一次完整 `/chat` 请求的数据流
 
-1. **接口入口**：前端 `fetchStream()` 向 `POST /api/travel/chat` 发送 `{sessionId, message}`；`TravelController.chat()` 创建 `SseEmitter`（超时 300s）后交给 `TravelService.chat()`，后者委托 `ChatStreamService.streamChat()` 并立即返回 emitter。
+1. **接口入口**：前端 `fetchStream()` 向 `POST /api/travel/chat` 发送 `{sessionId, message}`；`TravelController.chat()` 先按 `sessionId` 做 Redis 限流（超限直接返回 HTTP 429 JSON），再创建 `SseEmitter`（超时 300s）后交给 `TravelService.chat()`，后者委托 `ChatStreamService.streamChat()` 并立即返回 emitter。
 2. **线程切换**：`ChatStreamService.streamChat()` 标注 `@Async("chatExecutor")`，在 `chat-` 前缀线程池中执行，不再为每次请求创建裸线程。
 3. **会话与用户消息**：`ensureSession()` 查询或创建 `chat_session`；`saveMessage()` 把本轮 `user` 消息写入 `chat_message`。
 4. **历史加载与修复**：`loadHistoryMessages()` 按 `created_at DESC, id DESC` 取最近窗口并反转为时间正序；`ChatHistoryAssembler.assemble()` 只保留最新有效窗口，把 assistant `tool_calls` 与其后的 tool 响应成对重建，过滤孤立或不完整的工具消息；`toSpringAiMessages()` 再转换为 `UserMessage` / `AssistantMessage`（含 `toolCalls`）/ `ToolResponseMessage`。
@@ -55,7 +56,7 @@ TravelController
 
 ## 2. 快速开始
 
-**前置**：JDK 17+（本地验证 JDK 25）、Maven 3.9+、Node 18+、MySQL 8+（或 Docker Compose）、本地 Ollama `qwen3:8b` 或任意 OpenAI 兼容对话模型、阿里云百炼 Embedding API Key。
+**前置**：JDK 17+（本地验证 JDK 25）、Maven 3.9+、Node 18+、MySQL 8+ 与 Redis 6+（或 Docker Compose）、本地 Ollama `qwen3:8b` 或任意 OpenAI 兼容对话模型、阿里云百炼 Embedding API Key。
 
 ### 2.1 配置密钥
 
@@ -74,19 +75,20 @@ cp .env.example .env
 # MYSQL_HOST=localhost / MYSQL_PORT=3306 / MYSQL_DB=travel_assistant
 # MYSQL_USER=travel / MYSQL_PASSWORD=travel_pass
 # MYSQL_ROOT_PASSWORD=root_pass（仅 docker compose 初始化使用）
+# REDIS_HOST=localhost / REDIS_PORT=6379 / REDIS_DATABASE=0 / REDIS_PASSWORD=redis_pass
 ```
 
 `application.yml` 通过 `spring.config.import: optional:file:./.env[.properties]` 读取该文件，`.env` 已被 `.gitignore` 忽略，**禁止提交**。环境变量与 `.env` 同名时优先使用环境变量；也可不建 `.env`，全部通过环境变量注入。
 
-### 2.2 准备 MySQL 数据库
+### 2.2 准备 MySQL 与 Redis
 
 ```bash
 # 仓库根目录执行；首次启动会创建数据卷并执行 docker/mysql/init 下的脚本
-docker compose up -d mysql
-docker compose ps   # 等待 mysql 健康
+docker compose up -d mysql redis
+docker compose ps   # 等待 mysql、redis 健康
 ```
 
-如需连接已有 MySQL，在 `travel-java-server/.env` 中设置 `MYSQL_HOST/PORT/DB/USER/PASSWORD`，并手动执行 `docker/mysql/init/01-schema.sql`、`02-data.sql` 完成首次初始化。**运行环境 `spring.sql.init.mode=never`**，不会在每次启动时清空或重复导入数据；`01-schema.sql` 不含 `DROP TABLE`。
+如需连接已有 MySQL/Redis，在 `travel-java-server/.env` 中设置 `MYSQL_HOST/PORT/DB/USER/PASSWORD` 与 `REDIS_HOST/PORT/PASSWORD/DATABASE`；MySQL 需先手动执行 `docker/mysql/init/01-schema.sql`、`02-data.sql` 完成首次初始化。**运行环境 `spring.sql.init.mode=never`**，不会在每次启动时清空或重复导入数据；`01-schema.sql` 不含 `DROP TABLE`。本地演示如不需要 Redis 防重/限流，可设 `RECOMMEND_LOCK_ENABLED=false`、`RATE_LIMIT_ENABLED=false` 临时关闭（自动测试默认关闭）。
 
 ### 2.3 启动后端
 
@@ -114,6 +116,11 @@ java -jar target/travel-java-server-0.0.1-SNAPSHOT.jar
 | `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_DB` | `localhost` / `3306` / `travel_assistant` | 运行环境 MySQL 连接（默认值匹配 `docker-compose.yml`） |
 | `MYSQL_USER` / `MYSQL_PASSWORD` | `travel` / `travel_pass` | 应用数据库账号；生产/已有 MySQL 请改为自己的账号 |
 | `MYSQL_ROOT_PASSWORD` | `root_pass` | 仅 `docker compose` 初始化 MySQL 容器时使用 |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_DATABASE` | `localhost` / `6379` / `0` | Redis 连接（默认值匹配 `docker-compose.yml`） |
+| `REDIS_PASSWORD` | 空 | Redis 密码；Compose 默认 `redis_pass`，已有 Redis 请改为自己的密码 |
+| `RECOMMEND_LOCK_ENABLED` / `RECOMMEND_LOCK_TTL` / `RECOMMEND_LOCK_WAIT_MS` | `true` / `330s` / `5000` | 行程防重锁开关、TTL、未获锁等待时间 |
+| `RATE_LIMIT_ENABLED` / `RATE_LIMIT_CHAT_LIMIT` / `RATE_LIMIT_CHAT_WINDOW` | `true` / `20` / `60s` | 限流开关与 `/chat` 每 sessionId 固定窗口阈值 |
+| `RATE_LIMIT_RECOMMEND_LIMIT` / `RATE_LIMIT_RECOMMEND_WINDOW` | `10` / `60s` | `/recommend` 每 IP 固定窗口阈值 |
 
 其他配置：`spring.cache.caffeine.spec=maximumSize=500,expireAfterWrite=2h`、`rag.top-k=3`、`chat.max-history=8`、`chat.timeout-seconds=300`。
 
@@ -145,7 +152,7 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 
 ## 4. 验证结果与踩坑记录
 
-- 自动测试：`mvn clean package` **BUILD SUCCESS**，**27 个用例中 25 通过、2 个在线用例默认跳过**（需环境变量开启）。最终验收见 [docs/回归记录.md](./docs/回归记录.md) 与 [docs/evidence/final/README.md](./docs/evidence/final/README.md)；阶段证据见 [docs/evidence/day1/README.md](./docs/evidence/day1/README.md)、[docs/evidence/day2/README.md](./docs/evidence/day2/README.md)。
+- 自动测试：`mvn clean package` **BUILD SUCCESS**，**31 个用例中 27 通过、4 个在线用例默认跳过**（需环境变量开启）。最终验收见 [docs/回归记录.md](./docs/回归记录.md) 与 [docs/evidence/final/README.md](./docs/evidence/final/README.md)；阶段证据见 [docs/evidence/day1/README.md](./docs/evidence/day1/README.md)、[docs/evidence/day2/README.md](./docs/evidence/day2/README.md)。
 - 百炼 Embedding：`qwen3.7-text-embedding` 真实调用成功，返回 **1024 维**向量；该 MaaS 地址只支持 DashScope 原生路径 `/services/embeddings/text-embedding/text-embedding`，调用 OpenAI 兼容的 `/embeddings` 返回 404，因此使用自建客户端适配。
 - 混合检索：启动预热 **27/27** 条成功；10 组同义查询对比，关键词路命中 0/10，混合路命中 **10/10**。
 - 流式对话（本地 Ollama，关闭思考模式）：
@@ -154,6 +161,7 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
   - 第 3 轮历史对话：3.46s，携带工具消息的历史经转换后被模型正常接受。
   - 线程归属：流式开始、工具执行与流式完成日志线程均为 `chat-` 前缀；同轮多工具在最终代码上连续 20 次全部同时执行 `search_attractions` 与 `get_weather`，无解析失败、无工具过程泄漏。
 - **MySQL 持久化（2026-12-30）**：运行环境已切换 MySQL，初始化脚本 4 表、27 条知识库与默认会话导入成功；真实生成行程 + 对话后重启后端，`trip_plan=1`、`chat_session=2`、`chat_message=2`、向量 27/27 均保持不变，`/plans` 与 `/sessions` 可查到重启前数据。证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)。
+- **Redis 防重与限流（2026-12-30）**：11 个同参数 `/recommend` 并发请求结果为 **1 个 200、9 个 409、1 个 429**，模型只调用 1 次、`trip_plan` 仅新增 1 条；`/chat` 超过阈值返回 HTTP 429；真实 Redis 在线测试 2/2 通过。证据见 [docs/evidence/redis/README.md](./docs/evidence/redis/README.md)。
   - 带工具历史的下一轮：4.58s，直接根据上文回答美食与天气，未重复调用工具。
   - 检索问答 SSE：`帝都有哪些皇家建筑` 回答命中故宫博物院与天坛公园。
 - 前端联调：`npm run build` 成功；无头浏览器验证首页、详情缺参提示、带参详情生成、对话普通流式通过；对话页仅展示最终回答，不展示工具卡片与工具过程文案；`request.js` 已修复首帧预读丢失与跨分块行解析问题。
@@ -171,7 +179,8 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 - **安全**：无鉴权、用户固定为 `guest`、CORS 允许任意来源且带凭证、H2 控制台开启；仅适合本地演示。
 - **输出字段**：`TravelRecommendVO` 的 `error`/`rawResponse` 字段会被 Structured Output schema 一并要求模型输出，后续可收敛。
 - **工具返回**：`AttractionKb.embedding` 已通过 `@JsonIgnore` 从工具 JSON 中排除，避免向量文本膨胀上下文。
-- **测试**：真实 LLM 与 Embedding 调用不纳入默认自动测试，在线验证通过环境变量开启；端到端证据为脚本手工触发。
+- **限流与防重**：无鉴权场景下 `/chat` 按 sessionId、`/recommend` 按 remoteAddr 计数，sessionId 可被重置、IP 在反向代理下可能不准确；Redis 故障时锁/限流 fail-open（放行并记录 warn），仅适合本地演示/单实例部署。
+- **测试**：真实 LLM、Embedding 与 Redis 调用不纳入默认自动测试，在线验证通过环境变量开启；端到端证据为脚本手工触发。
 
 ---
 
@@ -193,4 +202,5 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 
 - G2 评审结论已由项目负责人接受（2026-12-29），人工浏览器验证已完成，最终端到端与回归记录见 `docs/回归记录.md`、`docs/evidence/final/README.md`。
 - 按负责人决定，仓库不保留版本标签（`v2-final` 已从本地与远端删除，未创建新标签）；如需回滚到 v2 基线，可使用 Git 历史中的基线提交 `d982d1f`（`chore: import v2 baseline ...`）。
-- MySQL 持久化（方案 P0）已实施，见 §2.2 与 `docs/evidence/mysql/README.md`；Redis 并发防重与限流（P1/P2）仍为设计，详见 `docs/MySQL与Redis改造方案.md`。
+- MySQL 持久化（P0）与 Redis 并发防重/限流（P1）已实施，见 §2.2、`docs/evidence/mysql/README.md` 与 `docs/evidence/redis/README.md`。
+- P2 可选增强（Redis 共享结果缓存支持多实例、Testcontainers、Flyway、Actuator 指标）尚未实施，评估见 `docs/MySQL与Redis改造方案.md`。
