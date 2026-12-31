@@ -1,16 +1,14 @@
 # AI 旅游助手
 
-[![CI](https://github.com/G-wab/ai_tourism_assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/G-wab/ai_tourism_assistant/actions/workflows/ci.yml)
+![CI](https://github.com/G-wab/ai_tourism_assistant/actions/workflows/ci.yml/badge.svg)
 
 基于大模型的旅游行程规划与多轮对话应用：Spring Boot 4 后端 + Vue 3 / Vant 移动端 H5，支持结构化行程生成、Spring AI 流式对话与框架托管工具循环、Caffeine 缓存、百炼 Embedding 混合检索与 Function Calling 工具调用。
 
-> 当前状态（2026-12-30）：核心迁移、前端修复、最终验收与历史回看闭环已完成并合入 `main`；无版本标签（按要求不保留标签）。  
-> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 工具迁移、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、Redis 行程并发防重锁与接口限流、Spring Security + JWT 登录认证与用户数据隔离、历史会话消息与历史行程只读回看（按用户隔离，他人行程统一 404）、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程，切换会话/刷新页面加载历史消息。
+> 当前状态（2026-12-30）：核心功能、前端修复、最终验收与历史回看闭环已完成并合入 `main`。  
+> 已实现：Spring AI Structured Output 行程生成、Caffeine 缓存、`@Tool` 注解工具、最新窗口与工具消息配对修复、线程池 + Spring AI 流式工具循环、百炼 `qwen3.7-text-embedding` 预热与关键词/向量 RRF 混合检索、Redis 行程并发防重锁与接口限流、Spring Security + JWT 登录认证与用户数据隔离、历史会话消息与历史行程只读回看（按用户隔离，他人行程统一 404）、前端流式读取修复与配置化接口地址；行程输出增加完整性校验，城市选择改为可滚动网格列表，对话页不再展示工具卡片与工具过程，切换会话/刷新页面加载历史消息。  
 > 仓库已配置 GitHub Actions CI（`.github/workflows/ci.yml`）：push / PR 自动执行后端 `mvn -B test`（H2，不依赖 MySQL/Redis/模型密钥）与前端 `npm ci && npm run build`。  
-> 验收：G2 结论已由负责人接受，负责人已完成人工浏览器验证；最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL 持久化（P0）、Redis 并发防重/限流（P1）、Spring Security + JWT 认证与历史回看闭环均已实施，证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)、[docs/evidence/redis/README.md](./docs/evidence/redis/README.md)、[docs/evidence/auth/README.md](./docs/evidence/auth/README.md)、[docs/evidence/history/README.md](./docs/evidence/history/README.md)；P2 可选项方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（待实施）。  
-> 迁移方案见 [项目开发文档-AI旅游助手v3.md](./项目开发文档-AI旅游助手v3.md)。
-
-
+> 验收：最终自动验收与回归见 [docs/回归记录.md](./docs/回归记录.md)、[docs/evidence/final/README.md](./docs/evidence/final/README.md)；简历口径见 [docs/简历口径对照表.md](./docs/简历口径对照表.md)；MySQL 持久化（P0）、Redis 并发防重/限流（P1）、Spring Security + JWT 认证与历史回看闭环均已实施，证据见 [docs/evidence/mysql/README.md](./docs/evidence/mysql/README.md)、[docs/evidence/redis/README.md](./docs/evidence/redis/README.md)、[docs/evidence/auth/README.md](./docs/evidence/auth/README.md)、[docs/evidence/history/README.md](./docs/evidence/history/README.md)；P2 可选项方案见 [docs/MySQL与Redis改造方案.md](./docs/MySQL与Redis改造方案.md)（待实施）。  
+> 项目开发文档见 [项目开发文档-AI旅游助手v3.md](./项目开发文档-AI旅游助手v3.md)。
 
 ---
 
@@ -35,29 +33,27 @@ TravelController
 
 | 模块      | 职责                                                                                                   | 关键文件                                                                                                                               |
 | ------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 接口层     | 7 个 REST/SSE 接口（含历史会话消息、历史行程只读回看）、参数校验（`@Valid`）、统一返回 `Result<T>`                      | `controller/TravelController.java`、`common/`                                                                                       |
-| 行程生成    | Spring AI Structured Output + Caffeine 缓存 + 落库 `trip_plan` + 按 planId 只读回看                                     | `service/TravelPlanner.java`、`service/TravelService.java`、`config/SpringAiConfig.java`                                             |
+| 接口层     | 7 个 REST/SSE 接口（含历史会话消息、历史行程只读回看）、参数校验（`@Valid`）、统一返回 `Result<T>`                                    | `controller/TravelController.java`、`common/`                                                                                       |
+| 行程生成    | Spring AI Structured Output + Caffeine 缓存 + 落库 `trip_plan` + 按 planId 只读回看                           | `service/TravelPlanner.java`、`service/TravelService.java`、`config/SpringAiConfig.java`                                             |
 | 异步与流式对话 | 线程池、SSE 流式输出、框架托管工具循环、工具调用记录落库                                                                       | `config/AsyncConfig.java`、`service/ChatStreamService.java`、`service/ChatHistoryAssembler.java`                                     |
-| 并发防重与限流 | Redis SET NX PX 同参数防重锁 + Lua token 释放；Lua 固定窗口限流（chat 按 sessionId、recommend 按 IP）；Redis 故障 fail-open | `config/RedisConfig.java`、`service/RecommendLockService.java`、`service/RateLimitService.java`、`common/GlobalExceptionHandler.java` |
-| 认证与权限 | Spring Security 过滤链、BCrypt 密码、JWT 签发/校验、401/403 统一 JSON、用户数据归属隔离 | `security/*`、`controller/AuthController.java`、`service/AuthService.java`、`common/GlobalExceptionHandler.java` |
+| 并发防重与限流 | Redis SET NX PX 同参数防重锁 + Lua token 释放；Lua 固定窗口限流（chat 按登录用户、recommend 按登录用户 + IP）；Redis 故障 fail-open | `config/RedisConfig.java`、`service/RecommendLockService.java`、`service/RateLimitService.java`、`common/GlobalExceptionHandler.java` |
+| 认证与权限   | Spring Security 过滤链、BCrypt 密码、JWT 签发/校验、401/403 统一 JSON、用户数据归属隔离                                     | `security/*`、`controller/AuthController.java`、`service/AuthService.java`、`common/GlobalExceptionHandler.java`                      |
 | 混合检索    | 本地关键词 LIKE + 百炼向量余弦 + RRF 融合，启动预热 27 条知识库                                                            | `service/RagService.java`、`service/DashScopeEmbeddingClient.java`、`service/EmbeddingWarmUp.java`                                   |
 | 工具      | `@Tool` 注解工具：景点检索 / 模拟天气 / 保存行程                                                                      | `tool/*.java`                                                                                                                      |
 | 持久化     | MySQL 8（`docker/mysql/init` 首次初始化）+ MyBatis-Plus：会话、消息、行程；默认测试用 H2                                   | `entity/*`、`mapper/*`、`docker/mysql/init/`、`resources/db/`（测试）                                                                     |
 | H5 前端   | 首页 / 行程详情 / 对话 / 我的 四个页面                                                                             | `travel-h5-java/src/views/*`                                                                                                       |
 
-旧版 `LLMutils`、`Tool`、`ToolRegistry` 及相关旧方法已删除，仓库中不再保留手写协议实现；协议细节可通过 Git 历史中的 v2 基线提交对比（面试讲解时可对照该提交）。
-
 ### 1.1 一次完整 `/chat` 请求的数据流
 
-0. **认证与限流**：请求需携带 `Authorization: Bearer <token>`；`JwtAuthenticationFilter` 校验 JWT 后把 `AuthUser` 写入 `SecurityContext`，未登录由 EntryPoint 返回 401 JSON；`/chat` 入口先按登录用户名做 Redis 限流，超限返回 HTTP 429。
-1. **接口入口**：前端 `fetchStream()` 向 `POST /api/travel/chat` 发送 `{sessionId, message}`；`TravelController.chat()` 先按 `sessionId` 做 Redis 限流（超限直接返回 HTTP 429 JSON），再创建 `SseEmitter`（超时 300s）后交给 `TravelService.chat()`，后者委托 `ChatStreamService.streamChat()` 并立即返回 emitter。
-2. **线程切换**：`ChatStreamService.streamChat()` 标注 `@Async("chatExecutor")`，在 `chat-` 前缀线程池中执行，不再为每次请求创建裸线程。
-3. **会话与用户消息**：`ensureSession()` 查询或创建 `chat_session`；`saveMessage()` 把本轮 `user` 消息写入 `chat_message`。
-4. **历史加载与修复**：`loadHistoryMessages()` 按 `created_at DESC, id DESC` 取最近窗口并反转为时间正序；`ChatHistoryAssembler.assemble()` 只保留最新有效窗口，把 assistant `tool_calls` 与其后的 tool 响应成对重建，过滤孤立或不完整的工具消息；`toSpringAiMessages()` 再转换为 `UserMessage` / `AssistantMessage`（含 `toolCalls`）/ `ToolResponseMessage`。
-5. **RAG 注入**：`RagService.buildContext(message)` 用关键词 LIKE + `DashScopeEmbeddingClient` 向量余弦双路召回，RRF 融合取前 3 条，拼入 system prompt。
-6. **模型与工具循环**：`ChatClient.prompt().messages(messages).toolCallbacks(wrapped).stream().chatResponse()` 交给 Spring AI 托管流式输出和工具循环；`RecordingToolCallback` 装饰 `MethodToolCallbackProvider` 生成的 3 个工具回调，在 `chatExecutor` 上执行工具并把调用/结果记录到内存列表（不向前端推送过程文案）。
-7. **SSE 输出**：模型最终回答的增量通过 `publishOn(Schedulers.fromExecutor(chatExecutor))` 回到 `chat-` 线程，由 `sendChunk()` 以 `StreamChunkVO` JSON 发送；结束发送 `StreamDoneVO`；异常发送 `StreamErrorVO` 并 `completeWithError`。
-8. **落库与收尾**：完成回调先 `persistToolRecords()`，按 assistant(`tool_calls`) → tool 记录的顺序写入 `chat_message`，再保存最终 assistant 回答，最后发送 `done` 并关闭 emitter。客户端断开时 `sendChunk()` 忽略发送异常，不打断模型流与最终落库。
+1. **认证与限流**：请求需携带 `Authorization: Bearer <token>`；`JwtAuthenticationFilter` 校验 JWT 后把 `AuthUser` 写入 `SecurityContext`，未登录由 EntryPoint 返回 401 JSON；`/chat` 入口先按登录用户名做 Redis 限流，超限返回 HTTP 429。
+2. **接口入口**：前端 `fetchStream()` 向 `POST /api/travel/chat` 发送 `{sessionId, message}`；`TravelController.chat()` 创建 `SseEmitter`（超时 300s）后交给 `TravelService.chat()`，后者委托 `ChatStreamService.streamChat()` 并立即返回 emitter。
+3. **线程切换**：`ChatStreamService.streamChat()` 标注 `@Async("chatExecutor")`，在 `chat-` 前缀线程池中执行，避免为每次请求创建裸线程。
+4. **会话与用户消息**：`ensureSession()` 查询或创建 `chat_session`；`saveMessage()` 把本轮 `user` 消息写入 `chat_message`。
+5. **历史加载与修复**：`loadHistoryMessages()` 按 `created_at DESC, id DESC` 取最近窗口并反转为时间正序；`ChatHistoryAssembler.assemble()` 只保留最新有效窗口，把 assistant `tool_calls` 与其后的 tool 响应成对重建，过滤孤立或不完整的工具消息；`toSpringAiMessages()` 再转换为 `UserMessage` / `AssistantMessage`（含 `toolCalls`）/ `ToolResponseMessage`。
+6. **RAG 注入**：`RagService.buildContext(message)` 用关键词 LIKE + `DashScopeEmbeddingClient` 向量余弦双路召回，RRF 融合取前 3 条，拼入 system prompt。
+7. **模型与工具循环**：`ChatClient.prompt().messages(messages).toolCallbacks(wrapped).stream().chatResponse()` 交给 Spring AI 托管流式输出和工具循环；`RecordingToolCallback` 装饰 `MethodToolCallbackProvider` 生成的 3 个工具回调，在 `chatExecutor` 上执行工具并把调用/结果记录到内存列表（不向前端推送过程文案）。
+8. **SSE 输出**：模型最终回答的增量通过 `publishOn(Schedulers.fromExecutor(chatExecutor))` 回到 `chat-` 线程，由 `sendChunk()` 以 `StreamChunkVO` JSON 发送；结束发送 `StreamDoneVO`；异常发送 `StreamErrorVO` 并 `completeWithError`。
+9. **落库与收尾**：完成回调先 `persistToolRecords()`，按 assistant(`tool_calls`) → tool 记录的顺序写入 `chat_message`，再保存最终 assistant 回答，最后发送 `done` 并关闭 emitter。客户端断开时 `sendChunk()` 忽略发送异常，不打断模型流与最终落库。
 
 ---
 
@@ -98,6 +94,7 @@ docker compose ps   # 等待 mysql、redis 健康
 
 如需连接已有 MySQL/Redis，在 `travel-java-server/.env` 中设置 `MYSQL_HOST/PORT/DB/USER/PASSWORD` 与 `REDIS_HOST/PORT/PASSWORD/DATABASE`；MySQL 需先手动执行 `docker/mysql/init/01-schema.sql`、`02-data.sql` 完成首次初始化；已有旧库升级请执行 `docker/mysql/migrations/20261230_add_users.sql` 新增 `users` 表（不清空业务数据）。**运行环境 `spring.sql.init.mode=never`**，不会在每次启动时清空或重复导入数据；`01-schema.sql` 不含 `DROP TABLE`。本地演示如不需要 Redis 防重/限流，可设 `RECOMMEND_LOCK_ENABLED=false`、`RATE_LIMIT_ENABLED=false` 临时关闭（自动测试默认关闭）。
 
+
 ### 2.3 启动后端
 
 ```bash
@@ -127,8 +124,8 @@ java -jar target/travel-java-server-0.0.1-SNAPSHOT.jar
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_DATABASE`                             | `localhost` / `6379` / `0`                | Redis 连接（默认值匹配 `docker-compose.yml`）               |
 | `REDIS_PASSWORD`                                                           | 空                                         | Redis 密码；Compose 默认 `redis_pass`，已有 Redis 请改为自己的密码 |
 | `RECOMMEND_LOCK_ENABLED` / `RECOMMEND_LOCK_TTL` / `RECOMMEND_LOCK_WAIT_MS` | `true` / `330s` / `5000`                  | 行程防重锁开关、TTL、未获锁等待时间                                |
-| `RATE_LIMIT_ENABLED` / `RATE_LIMIT_CHAT_LIMIT` / `RATE_LIMIT_CHAT_WINDOW`  | `true` / `20` / `60s`                     | 限流开关与 `/chat` 每 sessionId 固定窗口阈值                   |
-| `RATE_LIMIT_RECOMMEND_LIMIT` / `RATE_LIMIT_RECOMMEND_WINDOW`               | `10` / `60s`                              | `/recommend` 每 IP 固定窗口阈值                           |
+| `RATE_LIMIT_ENABLED` / `RATE_LIMIT_CHAT_LIMIT` / `RATE_LIMIT_CHAT_WINDOW`  | `true` / `20` / `60s`                     | 限流开关与 `/chat` 每登录用户固定窗口阈值                          |
+| `RATE_LIMIT_RECOMMEND_LIMIT` / `RATE_LIMIT_RECOMMEND_WINDOW`               | `10` / `60s`                              | `/recommend` 每登录用户 + IP 固定窗口阈值                      |
 
 其他配置：`spring.cache.caffeine.spec=maximumSize=500,expireAfterWrite=2h`、`rag.top-k=3`、`chat.max-history=8`、`chat.timeout-seconds=300`。
 
@@ -146,23 +143,22 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
 
 ## 3. 接口
 
-| 方法   | 路径                      | 说明                                                                                |
-| ---- | ----------------------- | --------------------------------------------------------------------------------- |
-| GET  | `/api/travel/hello`     | 健康检查                                                                              |
-| POST | `/api/travel/recommend` | 同步生成结构化行程（Spring AI Structured Output + 缓存 + 落库）                                  |
-| POST | `/api/travel/chat`      | SSE 流式对话（`text/event-stream`），事件格式 `chunk` / `done` / `error`，`chunk` 仅输出模型最终回答文本 |
-| GET  | `/api/travel/plans`     | 当前用户最近 20 条行程列表                                                                   |
-| GET  | `/api/travel/plans/{planId}` | 单条历史行程只读回看：解析落库的 `plan_json`，返回与 `/recommend` 相同结构；不存在或属于他人统一返回 HTTP 404（避免遍历 planId 探测） |
-| GET  | `/api/travel/sessions`  | 当前用户最近 20 个会话                                                                         |
+| 方法   | 路径                                          | 说明                                                                                                   |
+| ---- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| GET  | `/api/travel/hello`                         | 健康检查                                                                                                 |
+| POST | `/api/travel/recommend`                     | 同步生成结构化行程（Spring AI Structured Output + 缓存 + 落库）                                                     |
+| POST | `/api/travel/chat`                          | SSE 流式对话（`text/event-stream`），事件格式 `chunk` / `done` / `error`，`chunk` 仅输出模型最终回答文本                    |
+| GET  | `/api/travel/plans`                         | 当前用户最近 20 条行程列表                                                                                      |
+| GET  | `/api/travel/plans/{planId}`                | 单条历史行程只读回看：解析落库的 `plan_json`，返回与 `/recommend` 相同结构；不存在或属于他人统一返回 HTTP 404（避免遍历 planId 探测）             |
+| GET  | `/api/travel/sessions`                      | 当前用户最近 20 个会话                                                                                        |
 | GET  | `/api/travel/sessions/{sessionId}/messages` | 会话历史消息只读回看：只返回 `user` / `assistant` 最终文本，过滤 `tool` 记录与工具调用占位消息；他人会话返回 HTTP 403，未落库的新 sessionId 返回空列表 |
-| POST | `/api/travel/auth/register` | 注册（用户名 3-30 位字母数字下划线，密码 6-64 位，BCrypt 存储） |
-| POST | `/api/travel/auth/login` | 登录，返回 JWT（HS256）与用户信息 |
-| GET  | `/api/travel/auth/me`   | 当前登录用户信息 |
+| POST | `/api/travel/auth/register`                 | 注册（用户名 3-30 位字母数字下划线，密码 6-64 位，BCrypt 存储）                                                            |
+| POST | `/api/travel/auth/login`                    | 登录，返回 JWT（HS256）与用户信息                                                                                |
+| GET  | `/api/travel/auth/me`                       | 当前登录用户信息                                                                                             |
 
-参数校验失败返回 HTTP 200 + 业务码 `code=400`（沿用 v2 契约）。除公开接口（`/hello`、`/auth/register`、`/auth/login`）外需请求头 `Authorization: Bearer <token>`；未登录返回 HTTP 401 JSON，越权访问他人会话返回 HTTP 403，他人行程统一返回 HTTP 404，历史会话/行程均按登录用户隔离。
+参数校验失败返回 HTTP 200 + 业务码 `code=400`。除公开接口（`/hello`、`/auth/register`、`/auth/login`）外需请求头 `Authorization: Bearer <token>`；未登录返回 HTTP 401 JSON，越权访问他人会话返回 HTTP 403，他人行程统一返回 HTTP 404，历史会话/行程均按登录用户隔离。
 
 ---
-
 
 ## 4. 验证结果与踩坑记录
 
@@ -185,39 +181,3 @@ npm run dev   # 默认 http://localhost:5173；接口地址可用 VITE_API_BASE_
   1. `base-url` 必须带 `/v1`，否则 404。
   2. 自动配置的请求级超时默认 60s 且属性未传入；通过 `defaultOptions(timeout/maxRetries)` 与 `OpenAiHttpClientBuilderCustomizer` 修复。
   3. 流式工具调用需用 `MethodToolCallbackProvider` 生成回调并装饰，以记录工具调用与结果用于历史落库，工具过程不推送给前端。
-
----
-
-## 5. 当前已知限制
-
-- **持久化**：运行环境使用 MySQL（重启不丢数据）；自动测试使用 H2。历史行程与历史会话都支持只读回看（按 `planId` 读取落库 JSON，不再重新调用模型）；启动应用前需先准备 MySQL（见 §2.2）。
-- **前端**：流式读取首帧与跨分块解析已修复、接口地址可通过 `VITE_API_BASE_URL` 配置；切换会话或刷新页面会加载该会话历史消息（仅 user/assistant 最终文本），在 AI 回复过程中切换会话会被提示拦截。首页选城市→详情、对话流式/多轮、详情缺参提示与“我的”页面已由负责人于 2026-12-29 人工验证；历史回看的前端改动已通过 `npm run build`，尚未做浏览器自动化验证（接口行为由 MockMvc 与真实联调覆盖）。
-- **安全**：已使用 Spring Security + JWT（BCrypt 密码、无状态认证、用户数据隔离）；他人会话返回 403、他人行程统一返回 404（不泄漏 planId 是否存在）；但无刷新 Token / 服务端登出黑名单、角色只有 `USER`、无验证码/找回密码，CORS 仍允许任意来源且带凭证，仅适合本地演示。
-- **输出字段**：`TravelRecommendVO` 的 `error`/`rawResponse` 字段会被 Structured Output schema 一并要求模型输出，后续可收敛。
-- **工具返回**：`AttractionKb.embedding` 已通过 `@JsonIgnore` 从工具 JSON 中排除，避免向量文本膨胀上下文。
-- **限流与防重**：`/chat` 按登录用户名、`/recommend` 按用户名 + remoteAddr 计数；IP 在反向代理下可能不准确；Redis 故障时锁/限流 fail-open（放行并记录 warn），仅适合本地演示/单实例部署。
-- **测试**：真实 LLM、Embedding 与 Redis 调用不纳入默认自动测试，在线验证通过环境变量开启；默认单测由 GitHub Actions 在 push / PR 时执行（仅单测与前端构建，无镜像构建、部署与监控告警）；端到端证据为脚本手工触发。
-
----
-
-## 6. v2 与 v3 对比
-
-| 维度 | v2 | v3 |
-|---|---|---|
-| 对话模型调用 | OkHttp 手拼请求体与手写 SSE 解析 | Spring AI `ChatClient` 统一同步与流式调用 |
-| 结构化行程 | 提示词内嵌 JSON 结构 + 正则容错提取 | `ChatClient.entity()` Structured Output 自动生成格式指令与反序列化 |
-| 工具调用 | 自研 `Tool` 接口、`ToolRegistry` 与手写主循环 | `@Tool` 注解 + 框架托管工具循环，回调装饰仅记录工具调用用于落库，不向用户展示工具过程 |
-| 流式线程模型 | 每次请求创建裸线程 | `chatExecutor` 有界线程池，回调与工具执行统一调度到 `chat-` 线程 |
-| 多轮上下文 | 取最早消息截断且丢弃 tool 消息 | 最新窗口 + assistant `tool_calls` 与 tool 成对重建 + Spring AI 消息转换 |
-| 知识检索 | 整句消息 LIKE 匹配 | 关键词召回 + 百炼向量召回 + RRF 融合 |
-| 行程缓存 | 无 | Caffeine 缓存，同参数二次命中且失败结果不入缓存 |
-| 前端流式读取 | 预读丢首帧、按块切分、地址硬编码 | 行缓冲解析、HTTP 状态校验、完成事件幂等、地址可配置 |
-| 旧实现 | 主链路直接使用 | 主链路已切换；旧类已删除，协议对比可查看 Git 历史中的 v2 基线提交 |
-
-## 7. 后续说明
-
-- G2 评审结论已由项目负责人接受（2026-12-29），人工浏览器验证已完成，最终端到端与回归记录见 `docs/回归记录.md`、`docs/evidence/final/README.md`。
-- 按负责人决定，仓库不保留版本标签（`v2-final` 已从本地与远端删除，未创建新标签）；如需回滚到 v2 基线，可使用 Git 历史中的基线提交 `d982d1f`（`chore: import v2 baseline ...`）。
-- MySQL 持久化（P0）与 Redis 并发防重/限流（P1）已实施，见 §2.2、`docs/evidence/mysql/README.md` 与 `docs/evidence/redis/README.md`。
-- 历史回看闭环（P0）与 CI、RAG 评测扩充（P1）已实施（2026-12-30）：`GET /plans/{planId}`、`GET /sessions/{sessionId}/messages`、`.github/workflows/ci.yml`、`RagEvalLiveTest` 30 组；证据见 `docs/evidence/history/README.md`、`docs/evidence/rag-eval-30.txt`。
-- P2 可选增强（Redis 共享结果缓存支持多实例、Testcontainers、Flyway、Actuator 指标）尚未实施，评估见 `docs/MySQL与Redis改造方案.md`。
